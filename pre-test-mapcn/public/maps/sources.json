@@ -1,0 +1,8 @@
+{
+  "styles": {
+    "light": "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+    "dark": "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
+  },
+  "administrativeBoundaries": "https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json",
+  "note": "CARTO tiles and glyphs remain remote. Administrative boundaries are a separate display layer; verify accuracy and usage terms for production."
+}
