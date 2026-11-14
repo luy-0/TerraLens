@@ -2,14 +2,16 @@
 
 ## 项目背景
 
-TerraLens（山河图寻）是主要面向中国场景的类 GeoGuess 挑战项目。当前目标是支撑线下活动的 MVP。产品需求以 [docs/product-requirements.md](docs/product-requirements.md) 和用户后续明确决定为准。
+TerraLens（山河图寻）是主要面向中国场景的类 GeoGuess 挑战项目。当前目标是支撑线下活动的 MVP。产品需求以 [docs/product-requirements.md](docs/product-requirements.md)、[docs/data-model.md](docs/data-model.md) 和用户后续明确决定为准。
 
-同一房间只有房主可进入主持人视角，其他人进入玩家视角。主持人通过浏览器投屏展示题目，玩家手机同步查看图片与地图并选点提交。每题一张图片，创建时支持自动识别或手动设置地点。房间设置是独立模块，可配置手动切题或计时推进。评分排名规则和远期范围尚待细化。
+持有房间管理 Key 的人可进入主持人视角，其他人进入玩家视角。主持人通过浏览器投屏展示题目，玩家手机同步查看图片与地图并选点提交。每题一张图片，创建时支持自动识别或手动设置地点。房间设置是独立模块，可配置题数、手动切题或计时推进。评分排名规则和远期范围尚待细化。
+
+正式技术方向为 TypeScript、React、Node.js 单体仓库，SQLite 存储结构化数据，图片存储于服务器持久化目录。不设账号注册体系、Guest 或 Round 实体；以轻量玩家表记录浏览器身份，房间有序题目列表管理出题顺序。
 
 ## 仓库结构
 
 - `docs/`：产品需求与后续项目文档。
-- `pre-test-mapcn/`：现有地图探索原型，使用 React、TypeScript、Vite 和 MapLibre GL；不能据此认定正式产品技术栈已经确定。
+- `pre-test-mapcn/`：现有地图探索原型，使用 React、TypeScript、Vite 和 MapLibre GL；正式产品的具体工具与地图服务选型不能直接沿用原型结论。
 - `infrastructure/maptiler/`：现有地图基础设施资料、Compose 配置和辅助脚本；操作前阅读其 `README.md`。
 - `.agents/skills/mapcn/`：本项目地图组件技能说明；安装或使用 mapcn 时先阅读其 `SKILL.md`。
 - `note`：已有地图服务参考笔记。
