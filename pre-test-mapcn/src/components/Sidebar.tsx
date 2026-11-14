@@ -400,7 +400,7 @@ export function Sidebar({
       </div>
 
       <footer className="text-muted-foreground/70 border-t px-4 py-2.5 text-[10px] leading-relaxed">
-        底图 CARTO · 地图数据 © OpenStreetMap contributors
+        本地 MapTiler · OSM 2020 · © OpenStreetMap contributors
         <br />
         搜索 Photon · 组件 mapcn / MapLibre GL
       </footer>

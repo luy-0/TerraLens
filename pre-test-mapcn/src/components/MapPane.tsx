@@ -10,6 +10,7 @@ import {
   MapPopup,
   useMap,
 } from "@/components/ui/map";
+import { localMapStyles } from "@/lib/map-styles";
 import { cn } from "@/lib/utils";
 import { formatLngLat } from "@/lib/geocode";
 import type { FocusTarget, MapStatus, PickedPoint } from "@/types";
@@ -187,7 +188,7 @@ export function MapPane({
         maxZoom={18}
         maxPitch={60}
         theme={theme}
-        styles={{ light: "/maps/carto-light-zh.json", dark: "/maps/carto-dark-zh.json" }}
+        styles={localMapStyles}
         className="h-full w-full"
       >
         <MapEvents

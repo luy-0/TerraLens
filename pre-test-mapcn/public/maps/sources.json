@@ -4,5 +4,16 @@
     "dark": "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
   },
   "administrativeBoundaries": "https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json",
-  "note": "CARTO tiles and glyphs remain remote. Administrative boundaries are a separate display layer; verify accuracy and usage terms for production."
+  "note": "CARTO tiles and glyphs remain remote. Administrative boundaries are a separate display layer; verify accuracy and usage terms for production.",
+  "activeBasemap": {
+    "provider": "Local MapTiler Server",
+    "dataset": "china-2020",
+    "schema": "OpenMapTiles 3.11",
+    "styles": [
+      "maptiler-light-zh.json",
+      "maptiler-dark-zh.json"
+    ],
+    "tiles": "same-origin /map-tiles/{z}/{x}/{y}, proxied to MapTiler Server port 3650",
+    "glyphs": "CARTO font endpoint retained from the previous styles"
+  }
 }
