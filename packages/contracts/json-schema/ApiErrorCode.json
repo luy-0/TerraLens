@@ -1,0 +1,166 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "ApiErrorCode",
+  "anyOf": [
+    {
+      "const": "validation_error",
+      "type": "string"
+    },
+    {
+      "const": "invalid_json",
+      "type": "string"
+    },
+    {
+      "const": "not_found",
+      "type": "string"
+    },
+    {
+      "const": "route_not_found",
+      "type": "string"
+    },
+    {
+      "const": "player_required",
+      "type": "string"
+    },
+    {
+      "const": "admin_required",
+      "type": "string"
+    },
+    {
+      "const": "invalid_credentials",
+      "type": "string"
+    },
+    {
+      "const": "host_cannot_play",
+      "type": "string"
+    },
+    {
+      "const": "not_joined",
+      "type": "string"
+    },
+    {
+      "const": "join_closed",
+      "type": "string"
+    },
+    {
+      "const": "room_not_found",
+      "type": "string"
+    },
+    {
+      "const": "question_not_found",
+      "type": "string"
+    },
+    {
+      "const": "image_not_found",
+      "type": "string"
+    },
+    {
+      "const": "image_file_missing",
+      "type": "string"
+    },
+    {
+      "const": "session_not_found",
+      "type": "string"
+    },
+    {
+      "const": "no_active_session",
+      "type": "string"
+    },
+    {
+      "const": "session_not_active",
+      "type": "string"
+    },
+    {
+      "const": "session_already_running",
+      "type": "string"
+    },
+    {
+      "const": "phase_conflict",
+      "type": "string"
+    },
+    {
+      "const": "stale_phase_version",
+      "type": "string"
+    },
+    {
+      "const": "idempotency_key_reused",
+      "type": "string"
+    },
+    {
+      "const": "room_locked",
+      "type": "string"
+    },
+    {
+      "const": "question_locked",
+      "type": "string"
+    },
+    {
+      "const": "question_in_use",
+      "type": "string"
+    },
+    {
+      "const": "question_not_owned",
+      "type": "string"
+    },
+    {
+      "const": "question_mismatch",
+      "type": "string"
+    },
+    {
+      "const": "no_questions",
+      "type": "string"
+    },
+    {
+      "const": "question_count_mismatch",
+      "type": "string"
+    },
+    {
+      "const": "questions_not_ready",
+      "type": "string"
+    },
+    {
+      "const": "incomplete_question",
+      "type": "string"
+    },
+    {
+      "const": "submission_closed",
+      "type": "string"
+    },
+    {
+      "const": "last_question_use_finish",
+      "type": "string"
+    },
+    {
+      "const": "session_not_finished",
+      "type": "string"
+    },
+    {
+      "const": "results_not_available",
+      "type": "string"
+    },
+    {
+      "const": "file_too_large",
+      "type": "string"
+    },
+    {
+      "const": "unsupported_media_type",
+      "type": "string"
+    },
+    {
+      "const": "invalid_image",
+      "type": "string"
+    },
+    {
+      "const": "image_too_large",
+      "type": "string"
+    },
+    {
+      "const": "map_tiles_unavailable",
+      "type": "string"
+    },
+    {
+      "const": "internal_error",
+      "type": "string"
+    }
+  ]
+}

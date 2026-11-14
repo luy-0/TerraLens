@@ -1,0 +1,87 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "SessionQuestionPublic",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "id",
+    "index",
+    "imageUrl",
+    "description",
+    "locationName",
+    "answer",
+    "revealed"
+  ],
+  "properties": {
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "index": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "imageUrl": {
+      "description": "当前题目展示图 URL。",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "description": {
+      "description": "玩家可见的公开说明；答题阶段即可读取，不包含 notes。",
+      "type": "string"
+    },
+    "locationName": {
+      "description": "答案揭晓前恒为 null。",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "answer": {
+      "description": "标准答案；只在本题结果 / 总成绩阶段出现。",
+      "anyOf": [
+        {
+          "$id": "Coordinates",
+          "additionalProperties": false,
+          "description": "WGS84 坐标。",
+          "type": "object",
+          "required": [
+            "lat",
+            "lng"
+          ],
+          "properties": {
+            "lat": {
+              "minimum": -90,
+              "maximum": 90,
+              "description": "纬度，WGS84。",
+              "type": "number"
+            },
+            "lng": {
+              "minimum": -180,
+              "maximum": 180,
+              "description": "经度，WGS84。",
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "revealed": {
+      "description": "本题答案是否已揭晓（phase 为 question_result 或 finished）。",
+      "type": "boolean"
+    }
+  }
+}

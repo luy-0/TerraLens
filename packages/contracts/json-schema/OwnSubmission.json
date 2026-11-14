@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "OwnSubmission",
+  "additionalProperties": false,
+  "description": "当前玩家在当前题目的最后一次成功提交，不含距离与得分；未提交为 null。",
+  "type": "object",
+  "required": [
+    "questionId",
+    "lat",
+    "lng",
+    "revision",
+    "submittedAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "questionId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "lat": {
+      "minimum": -90,
+      "maximum": 90,
+      "type": "number"
+    },
+    "lng": {
+      "minimum": -180,
+      "maximum": 180,
+      "type": "number"
+    },
+    "revision": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "submittedAt": {
+      "$id": "IsoDateTime",
+      "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+      "examples": [
+        "2026-11-14T08:00:00.000Z"
+      ],
+      "type": "string"
+    },
+    "updatedAt": {
+      "$id": "IsoDateTime",
+      "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+      "examples": [
+        "2026-11-14T08:00:00.000Z"
+      ],
+      "type": "string"
+    }
+  }
+}

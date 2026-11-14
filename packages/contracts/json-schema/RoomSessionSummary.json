@@ -1,0 +1,86 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "RoomSessionSummary",
+  "additionalProperties": false,
+  "description": "SSE room-state 事件中的安全摘要：不包含答案、玩家坐标、昵称或备注。",
+  "type": "object",
+  "required": [
+    "sessionId",
+    "phase",
+    "phaseVersion",
+    "currentIndex",
+    "questionCount",
+    "playerCount",
+    "submissionCount",
+    "serverNow"
+  ],
+  "properties": {
+    "sessionId": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "phase": {
+      "anyOf": [
+        {
+          "$id": "GamePhase",
+          "description": "waiting=等待开始；answering=答题中；question_result=本题结果；finished=赛次已结束。",
+          "anyOf": [
+            {
+              "const": "waiting",
+              "type": "string"
+            },
+            {
+              "const": "answering",
+              "type": "string"
+            },
+            {
+              "const": "question_result",
+              "type": "string"
+            },
+            {
+              "const": "finished",
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "phaseVersion": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "currentIndex": {
+      "minimum": -1,
+      "type": "integer"
+    },
+    "questionCount": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "playerCount": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "submissionCount": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "serverNow": {
+      "$id": "IsoDateTime",
+      "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+      "examples": [
+        "2026-11-14T08:00:00.000Z"
+      ],
+      "type": "string"
+    }
+  }
+}

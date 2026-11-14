@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "Coordinates",
+  "additionalProperties": false,
+  "description": "WGS84 坐标。",
+  "type": "object",
+  "required": [
+    "lat",
+    "lng"
+  ],
+  "properties": {
+    "lat": {
+      "minimum": -90,
+      "maximum": 90,
+      "description": "纬度，WGS84。",
+      "type": "number"
+    },
+    "lng": {
+      "minimum": -180,
+      "maximum": 180,
+      "description": "经度，WGS84。",
+      "type": "number"
+    }
+  }
+}

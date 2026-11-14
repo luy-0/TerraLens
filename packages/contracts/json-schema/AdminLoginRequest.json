@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "AdminLoginRequest",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "managementKey"
+  ],
+  "properties": {
+    "managementKey": {
+      "minLength": 20,
+      "maxLength": 200,
+      "type": "string"
+    }
+  }
+}

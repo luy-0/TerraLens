@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "SubmitAnswerRequest",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "questionId",
+    "lat",
+    "lng"
+  ],
+  "properties": {
+    "questionId": {
+      "minLength": 1,
+      "description": "必须等于当前题目 ID。",
+      "type": "string"
+    },
+    "lat": {
+      "minimum": -90,
+      "maximum": 90,
+      "type": "number"
+    },
+    "lng": {
+      "minimum": -180,
+      "maximum": 180,
+      "type": "number"
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "name": "terralens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "pnpm build:contracts && pnpm build:web && pnpm build:server",
+    "build:contracts": "pnpm --filter @terralens/contracts build",
+    "build:web": "pnpm --filter @terralens/web build",
+    "build:server": "pnpm --filter @terralens/server build",
+    "typecheck": "pnpm typecheck:contracts && pnpm typecheck:web && pnpm typecheck:server",
+    "typecheck:contracts": "pnpm --filter @terralens/contracts typecheck",
+    "typecheck:web": "pnpm --filter @terralens/web typecheck",
+    "typecheck:server": "pnpm --filter @terralens/server typecheck",
+    "test": "pnpm test:server",
+    "test:server": "pnpm --filter @terralens/server test",
+    "test:watch": "pnpm --filter @terralens/server test:watch",
+    "dev": "pnpm build:contracts && pnpm --parallel --filter @terralens/server --filter @terralens/web dev",
+    "dev:server": "pnpm --filter @terralens/server dev",
+    "dev:web": "pnpm --filter @terralens/web dev",
+    "start": "pnpm --filter @terralens/server start",
+    "schemas": "pnpm --filter @terralens/contracts emit:json-schema",
+    "db:generate": "pnpm --filter @terralens/server db:generate",
+    "db:check": "pnpm --filter @terralens/server db:check",
+    "test:e2e": "pnpm build && pnpm exec playwright test",
+    "test:e2e:headed": "pnpm build && pnpm exec playwright test --headed",
+    "test:e2e:install": "pnpm exec playwright install chromium",
+    "test:web": "pnpm --filter @terralens/web test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

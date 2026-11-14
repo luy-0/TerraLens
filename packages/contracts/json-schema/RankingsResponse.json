@@ -1,0 +1,136 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "RankingsResponse",
+  "additionalProperties": false,
+  "description": "玩家仅在赛次 finished 后可读；统一由服务端汇总，未作答计 0 分。",
+  "type": "object",
+  "required": [
+    "sessionId",
+    "roomCode",
+    "sequence",
+    "phase",
+    "questionCount",
+    "totalPossibleScore",
+    "scoringVersion",
+    "finishedAt",
+    "rankings",
+    "serverNow"
+  ],
+  "properties": {
+    "sessionId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "roomCode": {
+      "$id": "JoinCode",
+      "pattern": "^[0-9]{6}$",
+      "description": "六位数字房间号，保留前导零。",
+      "examples": [
+        "042731"
+      ],
+      "type": "string"
+    },
+    "sequence": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "phase": {
+      "$id": "GamePhase",
+      "description": "waiting=等待开始；answering=答题中；question_result=本题结果；finished=赛次已结束。",
+      "anyOf": [
+        {
+          "const": "waiting",
+          "type": "string"
+        },
+        {
+          "const": "answering",
+          "type": "string"
+        },
+        {
+          "const": "question_result",
+          "type": "string"
+        },
+        {
+          "const": "finished",
+          "type": "string"
+        }
+      ]
+    },
+    "questionCount": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "totalPossibleScore": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "scoringVersion": {
+      "$id": "ScoringVersion",
+      "description": "评分规则版本。已结算得分不会因规则调整重算。",
+      "const": "distance-v1",
+      "type": "string"
+    },
+    "finishedAt": {
+      "anyOf": [
+        {
+          "$id": "IsoDateTime",
+          "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+          "examples": [
+            "2026-11-14T08:00:00.000Z"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "rankings": {
+      "type": "array",
+      "items": {
+        "$id": "RankingEntry",
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rank",
+          "playerId",
+          "nickname",
+          "totalScore",
+          "answeredQuestionCount"
+        ],
+        "properties": {
+          "rank": {
+            "minimum": 1,
+            "description": "同分并列（competition ranking）。",
+            "type": "integer"
+          },
+          "playerId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "nickname": {
+            "minLength": 1,
+            "maxLength": 20,
+            "type": "string"
+          },
+          "totalScore": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "answeredQuestionCount": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "serverNow": {
+      "$id": "IsoDateTime",
+      "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+      "examples": [
+        "2026-11-14T08:00:00.000Z"
+      ],
+      "type": "string"
+    }
+  }
+}

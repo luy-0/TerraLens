@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "RankingEntry",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "rank",
+    "playerId",
+    "nickname",
+    "totalScore",
+    "answeredQuestionCount"
+  ],
+  "properties": {
+    "rank": {
+      "minimum": 1,
+      "description": "同分并列（competition ranking）。",
+      "type": "integer"
+    },
+    "playerId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "nickname": {
+      "minLength": 1,
+      "maxLength": 20,
+      "type": "string"
+    },
+    "totalScore": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "answeredQuestionCount": {
+      "minimum": 0,
+      "type": "integer"
+    }
+  }
+}

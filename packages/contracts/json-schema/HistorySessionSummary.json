@@ -1,0 +1,138 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "HistorySessionSummary",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "sessionId",
+    "sequence",
+    "phase",
+    "questionCount",
+    "playerCount",
+    "answeredPlayerCount",
+    "topScore",
+    "winners",
+    "createdAt",
+    "startedAt",
+    "finishedAt"
+  ],
+  "properties": {
+    "sessionId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "sequence": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "phase": {
+      "$id": "GamePhase",
+      "description": "waiting=等待开始；answering=答题中；question_result=本题结果；finished=赛次已结束。",
+      "anyOf": [
+        {
+          "const": "waiting",
+          "type": "string"
+        },
+        {
+          "const": "answering",
+          "type": "string"
+        },
+        {
+          "const": "question_result",
+          "type": "string"
+        },
+        {
+          "const": "finished",
+          "type": "string"
+        }
+      ]
+    },
+    "questionCount": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "playerCount": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "answeredPlayerCount": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "topScore": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "winners": {
+      "type": "array",
+      "items": {
+        "$id": "PlayerSummary",
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "nickname"
+        ],
+        "properties": {
+          "id": {
+            "$id": "EntityId",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "不透明实体 ID，前端不得依赖其格式。",
+            "type": "string"
+          },
+          "nickname": {
+            "minLength": 1,
+            "maxLength": 20,
+            "type": "string"
+          }
+        }
+      }
+    },
+    "createdAt": {
+      "$id": "IsoDateTime",
+      "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+      "examples": [
+        "2026-11-14T08:00:00.000Z"
+      ],
+      "type": "string"
+    },
+    "startedAt": {
+      "anyOf": [
+        {
+          "$id": "IsoDateTime",
+          "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+          "examples": [
+            "2026-11-14T08:00:00.000Z"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "finishedAt": {
+      "anyOf": [
+        {
+          "$id": "IsoDateTime",
+          "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+          "examples": [
+            "2026-11-14T08:00:00.000Z"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "QuestionStatus",
+  "description": "empty=空白，draft=草稿，ready=已就绪。",
+  "anyOf": [
+    {
+      "const": "empty",
+      "type": "string"
+    },
+    {
+      "const": "draft",
+      "type": "string"
+    },
+    {
+      "const": "ready",
+      "type": "string"
+    }
+  ]
+}

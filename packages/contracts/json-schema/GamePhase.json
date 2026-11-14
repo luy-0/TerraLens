@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "GamePhase",
+  "description": "waiting=等待开始；answering=答题中；question_result=本题结果；finished=赛次已结束。",
+  "anyOf": [
+    {
+      "const": "waiting",
+      "type": "string"
+    },
+    {
+      "const": "answering",
+      "type": "string"
+    },
+    {
+      "const": "question_result",
+      "type": "string"
+    },
+    {
+      "const": "finished",
+      "type": "string"
+    }
+  ]
+}

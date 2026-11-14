@@ -1,0 +1,54 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "PlayerSessionResponse",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "player",
+    "sessionExpiresAt",
+    "identityNotice"
+  ],
+  "properties": {
+    "player": {
+      "$id": "Player",
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "nickname",
+        "createdAt"
+      ],
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "nickname": {
+          "minLength": 1,
+          "maxLength": 20,
+          "type": "string"
+        },
+        "createdAt": {
+          "$id": "IsoDateTime",
+          "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+          "examples": [
+            "2026-11-14T08:00:00.000Z"
+          ],
+          "type": "string"
+        }
+      }
+    },
+    "sessionExpiresAt": {
+      "$id": "IsoDateTime",
+      "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+      "examples": [
+        "2026-11-14T08:00:00.000Z"
+      ],
+      "type": "string"
+    },
+    "identityNotice": {
+      "description": "浏览器轻量身份说明；没有账号、密码或找回渠道。",
+      "type": "string"
+    }
+  }
+}

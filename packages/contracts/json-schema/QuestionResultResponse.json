@@ -1,0 +1,262 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "QuestionResultResponse",
+  "additionalProperties": false,
+  "description": "仅在本题结果 / 赛次结束阶段可读。作答阶段读取返回 409 results_not_available。",
+  "type": "object",
+  "required": [
+    "sessionId",
+    "roomCode",
+    "questionId",
+    "questionIndex",
+    "phase",
+    "question",
+    "submissions",
+    "unansweredPlayers",
+    "answeredCount",
+    "playerCount",
+    "serverNow"
+  ],
+  "properties": {
+    "sessionId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "roomCode": {
+      "$id": "JoinCode",
+      "pattern": "^[0-9]{6}$",
+      "description": "六位数字房间号，保留前导零。",
+      "examples": [
+        "042731"
+      ],
+      "type": "string"
+    },
+    "questionId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "questionIndex": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "phase": {
+      "$id": "GamePhase",
+      "description": "waiting=等待开始；answering=答题中；question_result=本题结果；finished=赛次已结束。",
+      "anyOf": [
+        {
+          "const": "waiting",
+          "type": "string"
+        },
+        {
+          "const": "answering",
+          "type": "string"
+        },
+        {
+          "const": "question_result",
+          "type": "string"
+        },
+        {
+          "const": "finished",
+          "type": "string"
+        }
+      ]
+    },
+    "question": {
+      "$id": "QuestionResultQuestion",
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "index",
+        "imageUrl",
+        "description",
+        "locationName",
+        "answer"
+      ],
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "index": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "imageUrl": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "description": "题目当前公开说明；历史/结果使用同一 description，不暴露 notes。",
+          "type": "string"
+        },
+        "locationName": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "answer": {
+          "anyOf": [
+            {
+              "$id": "Coordinates",
+              "additionalProperties": false,
+              "description": "WGS84 坐标。",
+              "type": "object",
+              "required": [
+                "lat",
+                "lng"
+              ],
+              "properties": {
+                "lat": {
+                  "minimum": -90,
+                  "maximum": 90,
+                  "description": "纬度，WGS84。",
+                  "type": "number"
+                },
+                "lng": {
+                  "minimum": -180,
+                  "maximum": 180,
+                  "description": "经度，WGS84。",
+                  "type": "number"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "submissions": {
+      "type": "array",
+      "items": {
+        "$id": "AnswerResult",
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "playerId",
+          "nickname",
+          "answer",
+          "distanceKm",
+          "score",
+          "submittedAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "playerId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "nickname": {
+            "minLength": 1,
+            "maxLength": 20,
+            "type": "string"
+          },
+          "answer": {
+            "$id": "Coordinates",
+            "additionalProperties": false,
+            "description": "WGS84 坐标。",
+            "type": "object",
+            "required": [
+              "lat",
+              "lng"
+            ],
+            "properties": {
+              "lat": {
+                "minimum": -90,
+                "maximum": 90,
+                "description": "纬度，WGS84。",
+                "type": "number"
+              },
+              "lng": {
+                "minimum": -180,
+                "maximum": 180,
+                "description": "经度，WGS84。",
+                "type": "number"
+              }
+            }
+          },
+          "distanceKm": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "score": {
+            "minimum": 0,
+            "maximum": 100,
+            "type": "integer"
+          },
+          "submittedAt": {
+            "$id": "IsoDateTime",
+            "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+            "examples": [
+              "2026-11-14T08:00:00.000Z"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "$id": "IsoDateTime",
+            "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+            "examples": [
+              "2026-11-14T08:00:00.000Z"
+            ],
+            "type": "string"
+          }
+        }
+      }
+    },
+    "unansweredPlayers": {
+      "type": "array",
+      "items": {
+        "$id": "PlayerSummary",
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "nickname"
+        ],
+        "properties": {
+          "id": {
+            "$id": "EntityId",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "不透明实体 ID，前端不得依赖其格式。",
+            "type": "string"
+          },
+          "nickname": {
+            "minLength": 1,
+            "maxLength": 20,
+            "type": "string"
+          }
+        }
+      }
+    },
+    "answeredCount": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "playerCount": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "serverNow": {
+      "$id": "IsoDateTime",
+      "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+      "examples": [
+        "2026-11-14T08:00:00.000Z"
+      ],
+      "type": "string"
+    }
+  }
+}

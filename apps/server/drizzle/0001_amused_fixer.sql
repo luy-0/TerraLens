@@ -1,0 +1,1 @@
+ALTER TABLE `questions` ADD `description` text DEFAULT '' NOT NULL;

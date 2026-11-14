@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "PhaseActionRequest",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "expectedPhaseVersion"
+  ],
+  "properties": {
+    "expectedPhaseVersion": {
+      "minimum": 0,
+      "description": "乐观并发版本。与服务端不一致返回 409 stale_phase_version；重试请先刷新会话。",
+      "type": "integer"
+    }
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "AdminLoginResponse",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "room",
+    "adminSessionExpiresAt"
+  ],
+  "properties": {
+    "room": {
+      "$id": "RoomAdminView",
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "joinCode",
+        "settings",
+        "questionIds",
+        "questionCount",
+        "readyQuestionCount",
+        "activeSessionId",
+        "latestSessionId",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "joinCode": {
+          "$id": "JoinCode",
+          "pattern": "^[0-9]{6}$",
+          "description": "六位数字房间号，保留前导零。",
+          "examples": [
+            "042731"
+          ],
+          "type": "string"
+        },
+        "settings": {
+          "$id": "RoomSettings",
+          "additionalProperties": false,
+          "description": "房间 / 赛次设置。进行中的赛次会锁定设置。",
+          "type": "object",
+          "required": [
+            "questionCount",
+            "answerDurationSeconds"
+          ],
+          "properties": {
+            "questionCount": {
+              "minimum": 1,
+              "maximum": 100,
+              "description": "计划题数；开始赛次时必须与房间有序题目数一致。",
+              "type": "integer"
+            },
+            "answerDurationSeconds": {
+              "minimum": 10,
+              "maximum": 1800,
+              "description": "每题作答时长（秒）。",
+              "type": "integer"
+            }
+          }
+        },
+        "questionIds": {
+          "description": "有序选题列表，位置即出题顺序。",
+          "type": "array",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "questionCount": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "readyQuestionCount": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "activeSessionId": {
+          "description": "当前未结束赛次 ID。",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "latestSessionId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "$id": "IsoDateTime",
+          "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+          "examples": [
+            "2026-11-14T08:00:00.000Z"
+          ],
+          "type": "string"
+        },
+        "updatedAt": {
+          "$id": "IsoDateTime",
+          "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+          "examples": [
+            "2026-11-14T08:00:00.000Z"
+          ],
+          "type": "string"
+        }
+      }
+    },
+    "adminSessionExpiresAt": {
+      "$id": "IsoDateTime",
+      "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+      "examples": [
+        "2026-11-14T08:00:00.000Z"
+      ],
+      "type": "string"
+    }
+  }
+}

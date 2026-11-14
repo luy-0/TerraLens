@@ -1,0 +1,421 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "SessionPlayerView",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "id",
+    "roomCode",
+    "sequence",
+    "phase",
+    "phaseVersion",
+    "questionCount",
+    "currentIndex",
+    "lastSettledIndex",
+    "isLastQuestion",
+    "settings",
+    "scoringVersion",
+    "players",
+    "playerCount",
+    "submissionCount",
+    "currentQuestion",
+    "questionStartedAt",
+    "deadlineAt",
+    "startedAt",
+    "endedAt",
+    "serverNow",
+    "role",
+    "me"
+  ],
+  "properties": {
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "roomCode": {
+      "$id": "JoinCode",
+      "pattern": "^[0-9]{6}$",
+      "description": "六位数字房间号，保留前导零。",
+      "examples": [
+        "042731"
+      ],
+      "type": "string"
+    },
+    "sequence": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "phase": {
+      "$id": "GamePhase",
+      "description": "waiting=等待开始；answering=答题中；question_result=本题结果；finished=赛次已结束。",
+      "anyOf": [
+        {
+          "const": "waiting",
+          "type": "string"
+        },
+        {
+          "const": "answering",
+          "type": "string"
+        },
+        {
+          "const": "question_result",
+          "type": "string"
+        },
+        {
+          "const": "finished",
+          "type": "string"
+        }
+      ]
+    },
+    "phaseVersion": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "questionCount": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "currentIndex": {
+      "minimum": -1,
+      "description": "等待开始为 -1。",
+      "type": "integer"
+    },
+    "lastSettledIndex": {
+      "minimum": -1,
+      "type": "integer"
+    },
+    "isLastQuestion": {
+      "type": "boolean"
+    },
+    "settings": {
+      "$id": "RoomSettings",
+      "additionalProperties": false,
+      "description": "房间 / 赛次设置。进行中的赛次会锁定设置。",
+      "type": "object",
+      "required": [
+        "questionCount",
+        "answerDurationSeconds"
+      ],
+      "properties": {
+        "questionCount": {
+          "minimum": 1,
+          "maximum": 100,
+          "description": "计划题数；开始赛次时必须与房间有序题目数一致。",
+          "type": "integer"
+        },
+        "answerDurationSeconds": {
+          "minimum": 10,
+          "maximum": 1800,
+          "description": "每题作答时长（秒）。",
+          "type": "integer"
+        }
+      }
+    },
+    "scoringVersion": {
+      "$id": "ScoringVersion",
+      "description": "评分规则版本。已结算得分不会因规则调整重算。",
+      "const": "distance-v1",
+      "type": "string"
+    },
+    "players": {
+      "description": "已加入本赛次的玩家名单（轻量 JSON 名单，未作答者也包含）。",
+      "type": "array",
+      "items": {
+        "$id": "PlayerSummary",
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "nickname"
+        ],
+        "properties": {
+          "id": {
+            "$id": "EntityId",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "不透明实体 ID，前端不得依赖其格式。",
+            "type": "string"
+          },
+          "nickname": {
+            "minLength": 1,
+            "maxLength": 20,
+            "type": "string"
+          }
+        }
+      }
+    },
+    "playerCount": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "submissionCount": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "currentQuestion": {
+      "anyOf": [
+        {
+          "$id": "SessionQuestionPublic",
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "index",
+            "imageUrl",
+            "description",
+            "locationName",
+            "answer",
+            "revealed"
+          ],
+          "properties": {
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "index": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "imageUrl": {
+              "description": "当前题目展示图 URL。",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": {
+              "description": "玩家可见的公开说明；答题阶段即可读取，不包含 notes。",
+              "type": "string"
+            },
+            "locationName": {
+              "description": "答案揭晓前恒为 null。",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "answer": {
+              "description": "标准答案；只在本题结果 / 总成绩阶段出现。",
+              "anyOf": [
+                {
+                  "$id": "Coordinates",
+                  "additionalProperties": false,
+                  "description": "WGS84 坐标。",
+                  "type": "object",
+                  "required": [
+                    "lat",
+                    "lng"
+                  ],
+                  "properties": {
+                    "lat": {
+                      "minimum": -90,
+                      "maximum": 90,
+                      "description": "纬度，WGS84。",
+                      "type": "number"
+                    },
+                    "lng": {
+                      "minimum": -180,
+                      "maximum": 180,
+                      "description": "经度，WGS84。",
+                      "type": "number"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "revealed": {
+              "description": "本题答案是否已揭晓（phase 为 question_result 或 finished）。",
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "questionStartedAt": {
+      "anyOf": [
+        {
+          "$id": "IsoDateTime",
+          "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+          "examples": [
+            "2026-11-14T08:00:00.000Z"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "deadlineAt": {
+      "description": "服务端截止时间；倒计时以此为准。仅 answering 阶段非空。",
+      "anyOf": [
+        {
+          "$id": "IsoDateTime",
+          "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+          "examples": [
+            "2026-11-14T08:00:00.000Z"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "startedAt": {
+      "anyOf": [
+        {
+          "$id": "IsoDateTime",
+          "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+          "examples": [
+            "2026-11-14T08:00:00.000Z"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "endedAt": {
+      "anyOf": [
+        {
+          "$id": "IsoDateTime",
+          "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+          "examples": [
+            "2026-11-14T08:00:00.000Z"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "serverNow": {
+      "$id": "IsoDateTime",
+      "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+      "examples": [
+        "2026-11-14T08:00:00.000Z"
+      ],
+      "type": "string"
+    },
+    "role": {
+      "const": "player",
+      "type": "string"
+    },
+    "me": {
+      "$id": "SessionPlayerIdentity",
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "playerId",
+        "nickname",
+        "hasSubmitted",
+        "submittedAt",
+        "submission"
+      ],
+      "properties": {
+        "playerId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "nickname": {
+          "minLength": 1,
+          "maxLength": 20,
+          "type": "string"
+        },
+        "hasSubmitted": {
+          "type": "boolean"
+        },
+        "submittedAt": {
+          "anyOf": [
+            {
+              "$id": "IsoDateTime",
+              "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+              "examples": [
+                "2026-11-14T08:00:00.000Z"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "submission": {
+          "description": "本人当前题最后成功提交；只按当前玩家会话过滤，未提交或非答题阶段为 null。",
+          "anyOf": [
+            {
+              "$id": "OwnSubmission",
+              "additionalProperties": false,
+              "description": "当前玩家在当前题目的最后一次成功提交，不含距离与得分；未提交为 null。",
+              "type": "object",
+              "required": [
+                "questionId",
+                "lat",
+                "lng",
+                "revision",
+                "submittedAt",
+                "updatedAt"
+              ],
+              "properties": {
+                "questionId": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "lat": {
+                  "minimum": -90,
+                  "maximum": 90,
+                  "type": "number"
+                },
+                "lng": {
+                  "minimum": -180,
+                  "maximum": 180,
+                  "type": "number"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "submittedAt": {
+                  "$id": "IsoDateTime",
+                  "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+                  "examples": [
+                    "2026-11-14T08:00:00.000Z"
+                  ],
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "$id": "IsoDateTime",
+                  "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+                  "examples": [
+                    "2026-11-14T08:00:00.000Z"
+                  ],
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

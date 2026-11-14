@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "CreateRoomRequest",
+  "additionalProperties": false,
+  "description": "可选覆盖默认设置；默认 10 题、每题 60 秒。",
+  "type": "object",
+  "properties": {
+    "settings": {
+      "$id": "UpdateRoomSettingsRequest",
+      "additionalProperties": false,
+      "description": "至少应提供一个字段；未提供字段保持原值。",
+      "type": "object",
+      "properties": {
+        "questionCount": {
+          "minimum": 1,
+          "maximum": 100,
+          "type": "integer"
+        },
+        "answerDurationSeconds": {
+          "minimum": 10,
+          "maximum": 1800,
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

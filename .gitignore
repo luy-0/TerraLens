@@ -12,3 +12,16 @@ dist/
 *.mbtiles-*
 *.mtpkg
 *.gpkg
+
+# Local runtime data, build output and test artifacts
+/data/
+/apps/server/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+coverage/
+.vitest/
+test-results/
+playwright-report/
+**/__screenshots__/
+**/*.trace.zip

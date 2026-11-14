@@ -1,0 +1,106 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "UpdateQuestionRequest",
+  "additionalProperties": false,
+  "description": "内容变更会锁定检查；已就绪题目在未显式保持 ready 时自动回到 draft，必须重新确认就绪。",
+  "type": "object",
+  "properties": {
+    "imageId": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "locationName": {
+      "anyOf": [
+        {
+          "maxLength": 120,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "description": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "description": "玩家可见的公开说明。",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "answer": {
+      "anyOf": [
+        {
+          "$id": "Coordinates",
+          "additionalProperties": false,
+          "description": "WGS84 坐标。",
+          "type": "object",
+          "required": [
+            "lat",
+            "lng"
+          ],
+          "properties": {
+            "lat": {
+              "minimum": -90,
+              "maximum": 90,
+              "description": "纬度，WGS84。",
+              "type": "number"
+            },
+            "lng": {
+              "minimum": -180,
+              "maximum": 180,
+              "description": "经度，WGS84。",
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "notes": {
+      "maxLength": 4000,
+      "description": "仅房主可见的内部备注。",
+      "type": "string"
+    },
+    "tags": {
+      "maxItems": 20,
+      "uniqueItems": true,
+      "type": "array",
+      "items": {
+        "maxLength": 30,
+        "type": "string"
+      }
+    },
+    "status": {
+      "$id": "QuestionStatus",
+      "description": "empty=空白，draft=草稿，ready=已就绪。",
+      "anyOf": [
+        {
+          "const": "empty",
+          "type": "string"
+        },
+        {
+          "const": "draft",
+          "type": "string"
+        },
+        {
+          "const": "ready",
+          "type": "string"
+        }
+      ]
+    }
+  }
+}

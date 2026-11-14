@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "PlayerSummary",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "id",
+    "nickname"
+  ],
+  "properties": {
+    "id": {
+      "$id": "EntityId",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "不透明实体 ID，前端不得依赖其格式。",
+      "type": "string"
+    },
+    "nickname": {
+      "minLength": 1,
+      "maxLength": 20,
+      "type": "string"
+    }
+  }
+}

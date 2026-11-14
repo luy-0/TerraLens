@@ -1,0 +1,173 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "QuestionAdmin",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "id",
+    "status",
+    "imageId",
+    "imageUrl",
+    "locationName",
+    "description",
+    "answer",
+    "notes",
+    "tags",
+    "readiness",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "status": {
+      "$id": "QuestionStatus",
+      "description": "empty=空白，draft=草稿，ready=已就绪。",
+      "anyOf": [
+        {
+          "const": "empty",
+          "type": "string"
+        },
+        {
+          "const": "draft",
+          "type": "string"
+        },
+        {
+          "const": "ready",
+          "type": "string"
+        }
+      ]
+    },
+    "imageId": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "imageUrl": {
+      "description": "有图片时为同源 URL；否则为 null。",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "locationName": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "description": {
+      "description": "玩家可见的公开说明；与仅房主可见的 notes 相互独立。",
+      "type": "string"
+    },
+    "answer": {
+      "description": "标准答案坐标。仅管理接口返回。",
+      "anyOf": [
+        {
+          "$id": "Coordinates",
+          "additionalProperties": false,
+          "description": "WGS84 坐标。",
+          "type": "object",
+          "required": [
+            "lat",
+            "lng"
+          ],
+          "properties": {
+            "lat": {
+              "minimum": -90,
+              "maximum": 90,
+              "description": "纬度，WGS84。",
+              "type": "number"
+            },
+            "lng": {
+              "minimum": -180,
+              "maximum": 180,
+              "description": "经度，WGS84。",
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "notes": {
+      "description": "仅房主可见的内部备注，不得进入玩家 DTO。",
+      "type": "string"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "readiness": {
+      "$id": "QuestionReadiness",
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "isReady",
+        "missing"
+      ],
+      "properties": {
+        "isReady": {
+          "type": "boolean"
+        },
+        "missing": {
+          "description": "未满足就绪条件的字段。",
+          "type": "array",
+          "items": {
+            "$id": "QuestionMissingField",
+            "anyOf": [
+              {
+                "const": "image",
+                "type": "string"
+              },
+              {
+                "const": "locationName",
+                "type": "string"
+              },
+              {
+                "const": "answer",
+                "type": "string"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "createdAt": {
+      "$id": "IsoDateTime",
+      "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+      "examples": [
+        "2026-11-14T08:00:00.000Z"
+      ],
+      "type": "string"
+    },
+    "updatedAt": {
+      "$id": "IsoDateTime",
+      "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+      "examples": [
+        "2026-11-14T08:00:00.000Z"
+      ],
+      "type": "string"
+    }
+  }
+}

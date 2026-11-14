@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "ImageAsset",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "id",
+    "url",
+    "mediaType",
+    "byteSize",
+    "width",
+    "height",
+    "createdAt"
+  ],
+  "properties": {
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "url": {
+      "description": "同源图片 URL；文件名使用资源 ID。",
+      "type": "string"
+    },
+    "mediaType": {
+      "description": "统一转为 WebP 展示图并移除 EXIF。",
+      "const": "image/webp",
+      "type": "string"
+    },
+    "byteSize": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "width": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "height": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "createdAt": {
+      "$id": "IsoDateTime",
+      "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+      "examples": [
+        "2026-11-14T08:00:00.000Z"
+      ],
+      "type": "string"
+    }
+  }
+}

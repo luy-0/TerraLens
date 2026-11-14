@@ -1,0 +1,85 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "PublicRoomInfo",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "joinCode",
+    "createdAt",
+    "activeSession"
+  ],
+  "properties": {
+    "joinCode": {
+      "$id": "JoinCode",
+      "pattern": "^[0-9]{6}$",
+      "description": "六位数字房间号，保留前导零。",
+      "examples": [
+        "042731"
+      ],
+      "type": "string"
+    },
+    "createdAt": {
+      "$id": "IsoDateTime",
+      "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+      "examples": [
+        "2026-11-14T08:00:00.000Z"
+      ],
+      "type": "string"
+    },
+    "activeSession": {
+      "description": "当前未结束赛次；没有时为 null。",
+      "anyOf": [
+        {
+          "$id": "ActiveSessionSummary",
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "sequence",
+            "phase",
+            "questionCount"
+          ],
+          "properties": {
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "sequence": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "phase": {
+              "$id": "GamePhase",
+              "description": "waiting=等待开始；answering=答题中；question_result=本题结果；finished=赛次已结束。",
+              "anyOf": [
+                {
+                  "const": "waiting",
+                  "type": "string"
+                },
+                {
+                  "const": "answering",
+                  "type": "string"
+                },
+                {
+                  "const": "question_result",
+                  "type": "string"
+                },
+                {
+                  "const": "finished",
+                  "type": "string"
+                }
+              ]
+            },
+            "questionCount": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+}

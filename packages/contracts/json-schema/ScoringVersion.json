@@ -1,0 +1,7 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "ScoringVersion",
+  "description": "评分规则版本。已结算得分不会因规则调整重算。",
+  "const": "distance-v1",
+  "type": "string"
+}

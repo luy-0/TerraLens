@@ -2,40 +2,103 @@
 
 ## 项目背景
 
-TerraLens（山河图寻）是主要面向中国场景的类 GeoGuess 挑战项目。当前目标是支撑线下活动的 MVP。以 [产品需求](docs/product-requirements.md)、[数据模型](docs/data-model.md)、[技术方案](docs/technical-design.md) 和用户后续明确决定为准。
+TerraLens（山河图寻）是主要面向中国场景的类 GeoGuess 挑战项目。当前目标是支撑线下活动的 MVP。以 [产品需求](docs/product-requirements.md)、[数据模型](docs/data-model.md)、[技术方案](docs/technical-design.md)、[接口说明](docs/api.md)、[ADR](docs/adr) 和用户后续明确决定为准。
 
-持有房间管理 Key 的人可进入主持人视角，其他人进入玩家视角。主持人通过浏览器投屏展示题目，玩家手机同步查看图片与地图并选点提交。每题一张图片，通过 EXIF GPS 提取或手动设置地点。房间设置包括题数和作答时长。倒计时或手动结束本题后展示结果，只由房主手动进入下一题或总成绩。评分按距离计算，同分并列；远期范围尚待细化。
+持有房间管理 Key 的人可进入主持人视角，其他人进入玩家视角。主持人通过浏览器投屏展示题目，玩家手机同步查看图片与地图并选点提交。每题一张图片，通过 EXIF GPS 提取或手动设置地点。房间设置包括题数和作答时长（默认 60 秒，可配置）。倒计时或手动结束本题后展示结果，只由房主手动进入下一题或总成绩。评分按距离计算，同分并列。
 
-正式技术方向为 TypeScript、React、Node.js 单体仓库，SQLite 存储结构化数据，图片存储于服务器持久化目录。不设账号注册体系、Guest 或 Round 实体；以轻量玩家表记录浏览器身份，一个房间可开展多个 GameSession 赛次，作答关联赛次、题目与玩家。
+正式技术方向为 TypeScript、React、Node.js 单体仓库，SQLite 存储结构化数据，图片存储于服务器持久化目录。不设账号注册体系、Guest 或 Round 实体；以轻量玩家表记录浏览器身份，一个房间可开展多个 GameSession 赛次，作答关联赛次、题目与玩家。不保存题目内容快照；历史展示题目当前内容，已结算得分不重算。
 
 ## 仓库结构
 
-- `docs/`：产品需求与后续项目文档。
-- `pre-test-mapcn/`：现有地图探索原型；正式产品沿用已验证的 mapcn、MapLibre GL 与自建 MapTiler 方案，保留原型，具体版本在初始化时锁定。
-- `infrastructure/maptiler/`：现有地图基础设施资料、Compose 配置和辅助脚本；操作前阅读其 `README.md`。
-- `.agents/skills/mapcn/`：本项目地图组件技能说明；安装或使用 mapcn 时先阅读其 `SKILL.md`。
+- `apps/server/`：Fastify 5 后端、SQLite/Drizzle、HTTP API、SSE、图片处理、生产静态资源与 `/map-tiles` 代理。
+- `apps/web/`：React + Vite + MapLibre 正式前端。
+- `packages/contracts/`：共享 TypeScript 契约、JSON Schema、`API_PATHS`。
+- `tests/e2e/`：Playwright 真实浏览器流程、fixture 与服务生命周期。
+- `docs/`：产品、数据、技术、接口、验收与 ADR。
+- `pre-test-mapcn/`：地图探索原型；保留，不作为正式应用，不自动升级。
+- `infrastructure/maptiler/`：独立 MapTiler Server 资料、Compose 与辅助脚本；操作前阅读其 `README.md`。
+- `.agents/skills/mapcn/`：地图组件技能说明。
 - `note`：已有地图服务参考笔记。
 
 ## 工作约定
 
 - 默认使用中文沟通和编写产品文档，代码标识符遵循现有代码习惯。
-- 区分已确认需求、设计建议和待定事项；已确认选型与默认规则见技术方案，不自行扩大远期功能或引入账号体系。
-- 产品决定变更时同步更新 `docs/` 中对应内容，保持文档与实现一致。
-- 依据任务范围修改代码，不覆盖无关改动，不把探索原型自动升级为正式产品架构。
-- 房间权限、题目同步和计时规则属于多人游戏的重要边界，实现时关注服务端校验与一致性。
-- 不提交凭据、环境文件或大型地图数据；沿用相关目录的忽略规则。
+- **用户原则：GPT 只做 PM 统筹、决策与验收；具体开发、测试、修复由 pi 执行；普通实现决策写 ADR，重大产品决策由 PM / 用户确认。**
+- 前后端共享 `packages/contracts`；网络字段与路径先改契约与 `docs/api.md`，UI 内部映射必须在 API 边界显式一对一。
+- 根工作区与根 `pnpm-lock.yaml` 是唯一依赖配置；子目录不应保留独立 `pnpm-workspace.yaml` / lock。发现时由对应负责人清理，不靠忽略警告。
+- 产品决定变更时同步更新 `docs/` 与实现；验收状态以实际证据为准，不把未运行写成通过。
+- 依据任务范围修改代码，不覆盖无关改动；房间权限、题目同步和计时规则必须有服务端校验与集成测试。
+- 不提交凭据、环境文件、大型地图数据、运行数据库、构建产物、trace 或测试截图；沿用 `.gitignore`。
+- MapTiler 容器由基础设施目录独立管理；本应用不启动、重启或部署外部服务。
 
 ## 开发与验证
 
-当前根目录没有统一应用启动、构建或测试命令。地图原型命令在 `pre-test-mapcn/` 目录执行：
+根目录统一使用 pnpm workspace。Node.js >= 22.12，pnpm 12（`corepack enable pnpm`）。
 
 ```sh
-npm install
-npm run dev
-npm run build
-npm run preview
+pnpm install
+pnpm dev            # contracts 构建 + server/web 并行 dev
+pnpm build          # contracts -> web -> server
+pnpm start          # 运行 server/dist，需先 build
+pnpm typecheck      # contracts + web + server
 ```
 
-`npm run build` 执行 TypeScript 构建检查和 Vite 构建。该原型尚未配置测试脚本；不要宣称运行了不存在的测试。修改 UI 时按需验证浏览器行为。基础设施验证遵循其目录文档，不擅自启动或部署外部服务。
+测试入口含义：
 
-仅修改文档时检查链接、内容一致性和差异即可，无须运行应用构建。后续引入正式应用或测试工具后，在此补充实际可用的命令。
+- `pnpm test`：根后端验收，等价 `pnpm test:server`。
+- `pnpm test:server`：后端完整 Vitest suite，含独立状态 / 图片权限审计。
+- `pnpm test:web`：前端 Vitest 单测。当前若无测试文件会明确失败，不空跑算通过。
+- 首次安装 Chromium：`pnpm test:e2e:install`（等价 `pnpm exec playwright install chromium`）。
+- `pnpm test:e2e`：生产构建 + Playwright 真实浏览器测试；使用临时 SQLite / uploads、主机局域网 IP、独立 PID 生命周期；要求 MapTiler 只读可用，不 mock / route.fulfill / localStorage。
+
+仅后端：
+
+```sh
+pnpm dev:server
+pnpm build:server
+cd apps/server && pnpm exec vitest run
+```
+
+精确运行单个测试文件：
+
+```sh
+cd apps/server
+pnpm exec vitest run test/pm-state-audit.test.ts
+pnpm exec vitest run test/pm-image-access.test.ts
+```
+
+注意：`pnpm --filter @terralens/server test -- <file>` 在当前 pnpm/Vitest 组合下可能透传为全量；单文件使用 `exec vitest run <file>`。
+
+数据库迁移：
+
+```sh
+pnpm db:generate    # 修改 apps/server/src/db/schema.ts 后生成 SQL
+pnpm db:check
+```
+
+后端启动时自动执行 `apps/server/drizzle` 迁移。环境变量示例见根 `.env.example`；后端自动读取仓库根 `.env`，生产路径建议使用绝对路径。局域网 HTTP 保持 `COOKIE_SECURE=false`，HTTPS 终止后再开启。
+
+JSON Schema：
+
+```sh
+pnpm schemas
+```
+
+修改 contracts 后必须重新构建、生成 schema、运行 typecheck 与后端测试，并同步 `docs/api.md`。
+
+## E2E 与验收
+
+- `pnpm test:e2e` 默认使用 `E2E_PORT=3310`、自动选择主机非回环 IPv4（可用 `E2E_HOST` 覆盖）；浏览器通过 LAN IP 访问生产 Node。
+- 测试运行时 Node 绑定 `0.0.0.0`，浏览器只请求同源 `/map-tiles`，不直接访问 3650；MapTiler 仅只读预检。
+- 临时 DB / uploads 与 Node PID 由 `tests/e2e/global-setup.ts` 创建并在 teardown 精确清理；不按端口杀进程，不影响 3100 / 5175 / MapTiler / 原型。
+- 截图与日志写入 ignored 的 `test-results/`；trace 默认 off，避免 Key 进入轨迹。
+- 浏览器手机视口是工程验证，不等同实体手机扫码、现场投影仪或 WGS84 地标肉眼校准；这些是现场复核建议，不是 MVP 阻塞项。
+- 验收逐项状态与证据见 `docs/acceptance.md`；未覆盖项必须标“部分通过 / 未覆盖”，不得写成通过。
+- 本轮浏览器 E2E 由用户授权测试负责人执行；测试已冻结，后续回归由授权执行者统一安排。
+
+地图与生产验证：
+
+- 生产单 Node 提供 SPA、`/api`、`/maps/`、`/map-tiles`、图片与 SSE。
+- `/map-tiles` 只代理 MapTiler `china-2020` XYZ 瓦片；`/admin` 明确 404。
+- 局域网手机通过主机 IP 访问同一 Node，不使用手机自身 `localhost`。
+- 不启动或重启 MapTiler；只按 `infrastructure/maptiler/README.md` 读取现有服务信息。
