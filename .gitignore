@@ -6,3 +6,9 @@ dist/
 .env.*
 !.env.example
 *.log
+
+# Local map datasets and SQLite sidecars
+*.mbtiles
+*.mbtiles-*
+*.mtpkg
+*.gpkg

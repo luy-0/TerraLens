@@ -1,0 +1,17 @@
+name: terralens-maptiler
+services:
+  maptiler:
+    image: maptiler/server@sha256:6945b4c98aae46592ed08b773ee3c16b2d1f83745b979f4173c50e6099a92e7b
+    container_name: terralens-maptiler
+    restart: unless-stopped
+    ports:
+      - "3650:3650"
+    volumes:
+      - ./data:/data
+    environment:
+      - MAPTILER_SERVER_LICENSE
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

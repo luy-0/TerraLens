@@ -1,0 +1,100 @@
+{
+  "dataset": "MapTiler OpenStreetMap 2020-02-10, OpenMapTiles schema 3.11",
+  "source_documentation": "https://github.com/OpenCTI-Platform/docs/blob/master/docs/deployment/map.md",
+  "source_url": "https://filigran-marketplace-assets.s3.eu-west-3.amazonaws.com/maptiler-osm-2020-02-10-v3.11-planet.mbtiles",
+  "boundary_source": "https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json",
+  "boundary_sha256": "99adfeded5223848bbe37a0a12f8023e11ee12161c7800521c27db42fdeac275",
+  "bounds": [
+    73.502355,
+    3.823583,
+    135.09567,
+    53.563269
+  ],
+  "zoom_levels": [
+    0,
+    14
+  ],
+  "provincial_regions": 34,
+  "tiles": 2114794,
+  "bytes": 2141732864,
+  "sha256": "1e9fb426c67eaacd790cf8f2bd5f3d35c30fca95b42933fb73c402377968c022",
+  "attribution": "<a href=\"https://www.maptiler.com/copyright/\" target=\"_blank\">&copy; MapTiler</a> <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\">&copy; OpenStreetMap contributors</a>",
+  "selection": "whole tiles intersecting the target region; boundary and low-zoom tiles retain neighbouring features",
+  "zooms": [
+    {
+      "zoom": 0,
+      "tiles": 1,
+      "bytes": 37707
+    },
+    {
+      "zoom": 1,
+      "tiles": 1,
+      "bytes": 90498
+    },
+    {
+      "zoom": 2,
+      "tiles": 2,
+      "bytes": 220034
+    },
+    {
+      "zoom": 3,
+      "tiles": 5,
+      "bytes": 588199
+    },
+    {
+      "zoom": 4,
+      "tiles": 9,
+      "bytes": 890557
+    },
+    {
+      "zoom": 5,
+      "tiles": 27,
+      "bytes": 1995814
+    },
+    {
+      "zoom": 6,
+      "tiles": 73,
+      "bytes": 2631144
+    },
+    {
+      "zoom": 7,
+      "tiles": 228,
+      "bytes": 5843424
+    },
+    {
+      "zoom": 8,
+      "tiles": 776,
+      "bytes": 11631874
+    },
+    {
+      "zoom": 9,
+      "tiles": 2803,
+      "bytes": 41023184
+    },
+    {
+      "zoom": 10,
+      "tiles": 10432,
+      "bytes": 74500063
+    },
+    {
+      "zoom": 11,
+      "tiles": 38444,
+      "bytes": 133703886
+    },
+    {
+      "zoom": 12,
+      "tiles": 136821,
+      "bytes": 269389180
+    },
+    {
+      "zoom": 13,
+      "tiles": 461624,
+      "bytes": 426817766
+    },
+    {
+      "zoom": 14,
+      "tiles": 1463548,
+      "bytes": 840912070
+    }
+  ]
+}
