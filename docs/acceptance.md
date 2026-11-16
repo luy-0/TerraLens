@@ -377,7 +377,7 @@
 ## 16. 2026-11-16 管理 Key 原值查看 + 首页 chips 删除：PM 窄审查修复与最终验证
 
 - 口径：本节为独立追加记录，不回写第 1–15 节历史结论（含历史部署记录）；本记录随 feature commit 提交，未 push。
-- 状态：**部分通过（本轮自动化验证全部通过；E2E 未运行、生产未更新、未部署）**，不等于已上线。
+- 状态：**部分通过（本轮自动化验证全部通过；E2E 未运行）**，部署与生产只读核验结果见 16.4。
 
 ### 16.1 本轮修复与要求确认
 
@@ -412,6 +412,28 @@
 ### 16.3 未运行边界
 
 - 本轮**未运行** `pnpm test:e2e` / 任何 Playwright 浏览器流程；弹窗关闭 / 换房、旧房间补录、复制与显隐的浏览器真实交互未在本轮回归，只有 jsdom 单测与后端集成测试。
-- 本轮**未部署、未重启或修改生产 3000 服务**，未对生产库 / uploads 做任何写入或读取验证；生产仍保持上一阶段版本。
+- 上述验证阶段未部署，最终状态见 16.4。
 - MapTiler / 部署基础设施未启动、未重启、未改动；未 push，未创建生产房间或测试数据。
 - 实体手机扫码、现场投影仪与跨设备肉眼校准仍未覆盖，不因本轮自动化通过而改变。
+
+### 16.4 最终部署状态（2026-11-16 20:01 部署，20:06–20:07 只读核验）
+
+- 部署对象：feature commit `ec674e2046465bfdb21160fdde270073cf8c6eb2`（已提交，未 push；HEAD 即该 commit，无其他新提交）。
+- 生产进程：PID `69727`（`<PROJECT_ROOT>/apps/server/dist/index.js`），监听 `*:3000`；上一轮部署 pi25601 已精确结束，本轮未再次重启。
+- 发布目录：`data/releases/20261116-200132/{web,maps}`；发布前备份 `data/backups/20261116-200202/terralens.sqlite`（通过 SQLite backup API，脚本 `<LOCAL_TEMP_PATH>`）。
+- 部署后只读核验（全部为 HTTP GET / 只读 SQLite 查询，无写入、无 test 房间数据、日志不含 Key）：
+
+| 项目 | 实测结果 |
+| --- | --- |
+| `GET /api/health` | 200，`{"status":"ok","serverNow":"2026-11-16T12:06:19.181Z","version":"0.1.0"}` |
+| `GET /` | 200 `text/html` 972 B；与 `release/web/index.html` 逐字节相同（sha256 前缀 `67bed597cd66c8c8`） |
+| `GET /assets/index-3xNaq4AC.js` | 200 `application/javascript` 778138 B |
+| `GET /assets/index-CAA3ie_y.css` | 200 `text/css` 130899 B |
+| `GET /admin` | 404（按设计不暴露） |
+| `GET /maps/maptiler-light-zh.json` | 200 `application/json` |
+| 同源瓦片 `/map-tiles/0/0/0`、`/6/52/24`、`/4/13/6` | 200 `application/x-protobuf`，64821 / 129231 / 216020 B（真实矢量瓦片字节） |
+| Tailscale 访问 `http://<TAILSCALE_IP>:3000` 的 `/api/health`、`/`、`/map-tiles/6/52/24` | 200 / 200 / 200 `application/x-protobuf` |
+
+- 数据保留核验（`sqlite3 -readonly`，备份库与主库对比）：rooms 8、players 5、player_sessions 5、admin_sessions 10、image_assets 5、questions 8、game_sessions 6、submissions 5、idempotency_keys 13，**两库逐表计数完全一致**；`PRAGMA foreign_key_check` 两库均为空；迁移数备份 4 → 主库 5，新增为 0004（`15a30853cffc854c…`，管理 Key 原值列），即部署时应用且未丢失业务数据；主库 8 个既有房间 `management_key` 仍为 NULL（legacy 摘要保留），符合旧房间一次性兼容设计。
+- 地图：`ec674e2` 固定提交中的 maps 已导出到 `release/maps`，且 `release/web/maps` 与之完全相同（`diff -rq` 无差异）；两份样式文件内容等于 HEAD 提交版本（sha256 前缀 dark `e42239d6`、light `1698e741`）。工作区当前未提交的市界相关地图改动**未发布**。
+- 未运行：本轮未运行 `pnpm test:e2e` / Playwright 浏览器流程，未对生产功能做任何写入型测试；MapTiler 未启动、未重启、未变动；未 push。因此 16.3 的浏览器交互未覆盖结论不变，本节只证明部署与只读可达性。
