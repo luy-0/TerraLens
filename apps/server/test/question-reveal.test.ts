@@ -42,7 +42,7 @@ async function createRevealFixture(
   const host = new TestClient(app.app);
   const room = await createRoom(host, { answerDurationSeconds: DURATION / 1000 });
   const code = room.room.joinCode;
-  const description = '提前下发但揭题前不得展示的题干';
+  const description = '提前下发但揭题前不得展示的地点简介';
   const questionIds: string[] = [];
   const answers: Coordinates[] = [];
   for (let index = 0; index < questionCount; index += 1) {
@@ -126,13 +126,14 @@ describe('统一揭题（复用 questionStartedAt 作为绝对揭题时刻）', 
     ).toBe(DURATION);
     expect(started.data.canEndQuestion).toBe(false);
 
-    // 完整视图提前下发图片与题干（供预加载），但答案 / 地点名仍为空。
+    // 完整视图提前下发图片（供预加载），但答案 / 地点名 / 地点简介仍为空。
     const duringPrep = (await getSession(
       player.client,
       fixture.code,
     )) as SessionPlayerView;
     expect(duringPrep.currentQuestion?.imageUrl).not.toBeNull();
-    expect(duringPrep.currentQuestion?.description).toBe(fixture.description);
+    expect(duringPrep.currentQuestion?.description).toBe('');
+    expect(JSON.stringify(duringPrep)).not.toContain(fixture.description);
     expect(duringPrep.currentQuestion?.revealed).toBe(false);
     expect(duringPrep.currentQuestion?.answer).toBeNull();
     expect(duringPrep.currentQuestion?.locationName).toBeNull();
@@ -182,6 +183,13 @@ describe('统一揭题（复用 questionStartedAt 作为绝对揭题时刻）', 
       fixture.answers[0]!,
     );
     expect(accepted.status).toBe(200);
+    const duringAnswering = (await getSession(
+      player.client,
+      fixture.code,
+    )) as SessionPlayerView;
+    expect(duringAnswering.phase).toBe('answering');
+    expect(duringAnswering.currentQuestion?.description).toBe('');
+    expect(JSON.stringify(duringAnswering)).not.toContain(fixture.description);
 
     // 截止时间仍按完整作答时长从揭题时刻起算。
     test.clock.set(revealAt + DURATION - 1);
@@ -205,6 +213,14 @@ describe('统一揭题（复用 questionStartedAt 作为绝对揭题时刻）', 
     const settled = await getSession(fixture.host, fixture.code);
     expect(settled.phase).toBe('question_result');
     expect(settled.currentIndex).toBe(0);
+
+    // 结果阶段才公开地点简介；内部备注始终不泄露。
+    const results = await fixture.host.request<{
+      question: { description: string; locationName: string | null };
+    }>('GET', `/api/rooms/${fixture.code}/session/results`);
+    expect(results.status).toBe(200);
+    expect(results.data.question.description).toBe(fixture.description);
+    expect(JSON.stringify(results.data)).not.toContain('REVEAL-INTERNAL-NOTES');
   });
 
   it('零提交：揭题后 canEndQuestion 由 false 恢复，手动结束与到点自动结算都进入结果', async () => {

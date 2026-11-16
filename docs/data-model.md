@@ -20,7 +20,7 @@
 | 房间 `rooms` | `id`、`join_code`、`management_key_hash`、`question_ids`、`settings_json`、创建及修改时间；保存有序选题列表和设置（仅作答时长）。题数与就绪数由 `question_ids` 与题目状态派生。 |
 | 管理会话 `admin_sessions` | `token_hash`、`room_id`、`created_at`、`expires_at`；按房间生效的 7 天管理 Cookie 摘要。属于技术基础设施。 |
 | 赛次 `game_sessions` | `id`、`room_id`、房间内序号、阶段、有序题目列表、设置、评分规则版本、玩家 ID JSON 名单、当前索引、已结算索引、阶段版本、开始／截止／结束时间及检查点；记录一次实际游戏。 |
-| 题目 `questions` | `id`、`owner_room_id`、可空的 `image_id`、`status`、`location_name`、公开说明 `description`、仅房主可见的 `notes`、答案经纬度、标签 JSON、创建者及创建／修改时间。 |
+| 题目 `questions` | `id`、`owner_room_id`、可空的 `image_id`、`status`、`location_name`、可选地点简介 `description`、仅房主可见的 `notes`、答案经纬度、标签 JSON、创建者及创建／修改时间。 |
 | 图片资源 `image_assets` | `id`、上传来源 `owner_room_id`、文件路径、媒体类型（实现为 `image/webp`）、文件大小、宽高；保存展示图引用和元数据。复制房间可共享同一资源。 |
 | 作答记录 `submissions` | `(game_session_id, question_id, player_id)` 联合主键、提交经纬度、提交时间、更新时间和 revision、距离误差、得分；为成绩汇总提供依据。 |
 | 幂等键 `idempotency_keys` | `key`、`session_id`、`action`、`created_at`；阶段动作重试去重。属于技术基础设施。 |
@@ -57,7 +57,7 @@ erDiagram
 | `draft` 草稿 | 已上传图片或填写部分内容，尚未完成。 |
 | `ready` 已就绪 | 图片可用、地点名称、标准答案与坐标完整，已确认完成，可以用于组题。 |
 
-- `description` 是玩家可见公开说明，默认空字符串；`notes` 仅房主可见。两者是独立列，不得互相映射。
+- `description` 是可选地点简介，支持 Markdown，仅答案阶段展示，默认空字符串；准备与答题阶段对玩家恒为空。`notes` 仅房主可见。两者是独立列，不得互相映射。
 - 内容变更后，原本 `ready` 的题目在未显式重新确认时回到 `draft`；`description` 不参与 ready 条件。
 - 房间 / 赛次设置只保存每题作答时长（默认 60 秒，10–1800 秒），写在 JSON 字段中，不单独建表。题数不是设置字段：`question_ids` / 赛次题目列表长度即题数，`RoomAdminView.questionCount` 与 `readyQuestionCount` 是只读派生值；不再有默认 10 题或 1–100 上限。旧数据 `settings_json` 中的 `questionCount` 由迁移 `0003` 清理，读取时也会丢弃；历史赛次题列表与已结算成绩不受影响。
 - 等待阶段可修改设置 / 题序并同步到等待赛次；`answering` / `question_result` 锁定本场题目、顺序和设置，所用题目内容不可改。未使用题目仍可准备。

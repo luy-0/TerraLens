@@ -26,7 +26,8 @@ export const QuestionAdminSchema = Type.Object(
     }),
     locationName: Type.Union([Type.String(), Type.Null()]),
     description: Type.String({
-      description: '玩家可见的公开说明；与仅房主可见的 notes 相互独立。',
+      description:
+        '可选地点简介，支持安全 Markdown，仅答案阶段（结果/历史）与地点名称一起公开；准备与答题阶段为空，不包含 notes。',
     }),
     answer: Type.Union([CoordinatesSchema, Type.Null()], {
       description: '标准答案坐标。仅管理接口返回。',
@@ -45,7 +46,11 @@ export const CreateQuestionRequestSchema = Type.Object(
     imageId: Type.Optional(Type.String({ minLength: 1 })),
     locationName: Type.Optional(Type.String({ maxLength: 120 })),
     description: Type.Optional(
-      Type.String({ maxLength: 1000, description: '玩家可见的公开说明。' }),
+      Type.String({
+        maxLength: 1000,
+        description:
+          '可选地点简介，支持安全 Markdown，仅答案阶段（结果/历史）展示；不渲染 raw HTML，不包含 notes。',
+      }),
     ),
     answer: Type.Optional(CoordinatesSchema),
     notes: Type.Optional(
@@ -69,7 +74,11 @@ export const UpdateQuestionRequestSchema = Type.Object(
     locationName: Type.Optional(Type.Union([Type.String({ maxLength: 120 }), Type.Null()])),
     description: Type.Optional(
       Type.Union([
-        Type.String({ maxLength: 1000, description: '玩家可见的公开说明。' }),
+        Type.String({
+          maxLength: 1000,
+          description:
+            '可选地点简介，支持安全 Markdown，仅答案阶段（结果/历史）展示；不渲染 raw HTML，不包含 notes。',
+        }),
         Type.Null(),
       ]),
     ),

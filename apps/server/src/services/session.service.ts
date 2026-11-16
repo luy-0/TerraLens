@@ -889,7 +889,8 @@ export class SessionService {
       id: question.id,
       index,
       imageUrl: question.imageId ? imageUrl(question.imageId) : null,
-      description: question.description,
+      // 地点简介与地点名称同属答案内容：揭晓前一律输出空字符串，不能提前泄露。
+      description: revealed ? question.description : '',
       locationName: revealed ? question.locationName : null,
       answer:
         revealed && question.answerLat !== null && question.answerLng !== null

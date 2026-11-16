@@ -16,6 +16,7 @@ import { ConnectionBadge } from "@/components/app/connection-badge";
 import { InlineNotice } from "@/components/app/form-error";
 import { AnswerCountdown } from "@/components/room/countdown";
 import { EmptyState } from "@/components/room/empty-state";
+import { LocationIntro } from "@/components/room/location-intro";
 import { ImagePanel } from "@/components/room/image-panel";
 import { PrepPanel } from "@/components/room/prep-panel";
 import { PhaseBadge } from "@/components/room/phase-badge";
@@ -312,11 +313,7 @@ export function HostControlPanel({
                 <p className="text-sm font-medium">
                   第 {view.question.index} / {view.question.total} 题
                 </p>
-                {!preparing && view.question.description && (
-                  <p className="text-muted-foreground mt-1 max-w-2xl text-sm leading-relaxed">
-                    {view.question.description}
-                  </p>
-                )}
+                {/* 地点简介属于答案内容，揭晓前不展示。 */}
               </div>
               <Badge variant={preparing ? "muted" : "success"}>
                 {preparing ? "准备中 · 即将揭题" : "答题中 · 答案未公开"}
@@ -545,6 +542,7 @@ export function HostControlPanel({
                       </span>
                     </summary>
                     <div className="border-t px-3 py-2">
+                      <LocationIntro source={question.description} />
                       {question.submissions.length === 0 ? (
                         <p className="text-muted-foreground py-1 text-xs">
                           本题无人提交，未作答计 0 分。

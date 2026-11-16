@@ -73,7 +73,7 @@ export async function addQuestionViaUI(
   }
 
   await dialog.getByLabel('地点名称').fill(options.name);
-  await dialog.getByLabel('题目说明').fill(options.description);
+  await dialog.getByLabel('地点简介').fill(options.description);
   await dialog.getByLabel('内部备注').fill(options.note);
   if (!options.hasGps) {
     await dialog.getByLabel('纬度').fill(String(options.lat));

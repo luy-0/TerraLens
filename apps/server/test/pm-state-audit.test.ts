@@ -952,7 +952,7 @@ describe('重启恢复', () => {
 });
 
 describe('ADR 决策回归', () => {
-  it('ADR 决策一：description 创建/更新/读取贯通，玩家当前题可见且 notes 不泄露', () => {
+  it('ADR 决策一：description 创建/更新/读取贯通，仅结果阶段公开且 notes 不泄露', () => {
     const { room: base } = harness.roomService.createRoom({
       answerDurationSeconds: 10,
     });
@@ -1009,7 +1009,7 @@ describe('ADR 决策回归', () => {
     expect(readField(listedAfterUpdate, 'description')).toBe('公开说明-v2');
     expect(readField(listedAfterUpdate, 'notes')).toBe('内部备注-v2');
 
-    // 未提供 description 时默认空字符串。
+    // 未提供 description 时默认空字符串；简介为空不影响就绪。
     const { dto: defaulted } = harness.createQuestion(room, {
       locationName: '无公开说明',
       lat: 31.2304,
@@ -1017,22 +1017,41 @@ describe('ADR 决策回归', () => {
       notes: '只有内部备注',
     });
     expect(readField(defaulted, 'description')).toBe('');
+    expect(readField(defaulted, 'readiness')).toEqual({
+      isReady: true,
+      missing: [],
+    });
 
-    // 玩家当前题：公开说明可见，notes 不可见，标准答案仍隐藏。
+    // 玩家当前题：准备 / 答题阶段 description 为空，notes 不可见，标准答案仍隐藏。
     const p1 = harness.createPlayer('P1-说明');
-    harness.startSession(room, [p1]);
+    const started = harness.startSession(room, [p1]);
     const playerView = harness.sessionService.getLatestPlayerView(room, p1);
     expect(playerView.currentQuestion).not.toBeNull();
     const currentQuestion = playerView.currentQuestion as unknown as Record<
       string,
       unknown
     >;
-    expect(readField(currentQuestion, 'description')).toBe('公开说明-v2');
+    expect(readField(currentQuestion, 'description')).toBe('');
     expect(currentQuestion).not.toHaveProperty('notes');
     expect(currentQuestion.answer).toBeNull();
     const serialized = JSON.stringify(playerView);
+    expect(serialized).not.toContain('公开说明-v2');
     expect(serialized).not.toContain('内部备注-v1');
     expect(serialized).not.toContain('内部备注-v2');
+
+    // 结果阶段才公开 description；notes 始终不泄露。
+    const ended = harness.sessionService.endQuestion(
+      room,
+      started.id,
+      started.phaseVersion,
+      null,
+    );
+    expect(ended.phase).toBe('question_result');
+    const results = harness.sessionService.getResults(room, { kind: 'admin' });
+    expect(results.question.description).toBe('公开说明-v2');
+    const serializedResults = JSON.stringify(results);
+    expect(serializedResults).not.toContain('内部备注-v1');
+    expect(serializedResults).not.toContain('内部备注-v2');
   });
 
   it('ADR 决策二：提交 A 后改 B，重新读取玩家视图得到 B；P2 读不到 P1', () => {

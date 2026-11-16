@@ -167,6 +167,7 @@ function toUiPlayerQuestion(
     index: question.index + 1,
     total: session.questionCount,
     imageUrl: question.imageUrl,
+    // 服务端在揭题前恒返回空字符串；答题 / 准备期不展示地点简介。
     description: question.description,
     deadlineAt: session.deadlineAt,
     // 统一揭题时刻：准备期隐藏图片 / 题干 / 地图操作，到点即揭题。
@@ -204,6 +205,7 @@ function toUiResult(
     imageUrl: result.question.imageUrl,
     correctAnswer: {
       name: result.question.locationName ?? "",
+      description: result.question.description,
       coordinates: toUiCoordinates(result.question.answer),
     },
     submissions: result.submissions.map(toUiSubmission),
@@ -269,6 +271,7 @@ function toUiHistoryDetail(response: HistoryDetailResponse): HistoryDetail {
       index: question.index,
       imageUrl: question.currentQuestion.imageUrl,
       locationName: question.currentQuestion.locationName,
+      description: question.currentQuestion.description,
       answer: question.currentQuestion.answer
         ? toUiCoordinates(question.currentQuestion.answer)
         : null,

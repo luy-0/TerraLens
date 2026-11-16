@@ -220,8 +220,8 @@ interface RevealClockSnapshot {
  *
  * - 只认 `GET /api/rooms/:code/session`（排除 `/results`）的**完整 body**；
  *   时间戳在 `clone().json()` 解析成功之后取。
- * - 题干可见用揭题后才挂载的题目图片元素判定；主持管理页在开赛前也会展示
- *   description，所以不能拿题干文本当判定条件。
+ * - 题干可见用揭题后才挂载的题目图片元素判定；地点简介仅在结果阶段展示，
+ *   不能拿简介文本当揭题判定条件。
  */
 async function installRevealRecorder(context: BrowserContext): Promise<void> {
   await context.addInitScript(() => {
@@ -455,7 +455,11 @@ async function expectPrepHiddenContent(page: Page): Promise<void> {
 }
 
 async function expectRevealed(page: Page): Promise<void> {
-  await expect(page.getByText(DESCRIPTION)).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.locator('img[alt*="题图片"]').first(),
+  ).toBeVisible({ timeout: 20_000 });
+  // 地点简介在准备 / 答题阶段都不可见，只有结果阶段才展示。
+  await expect(page.getByText(DESCRIPTION)).toHaveCount(0);
   await expect(page.getByTestId('question-prep')).toHaveCount(0);
 }
 
@@ -935,18 +939,20 @@ async function runRevealScenario(
 
     // 快网玩家刷新后仍是同一揭题结果，不会回到准备期；地图真实可用。
     await fastPage.reload();
-    await expect(fastPage.getByText(DESCRIPTION)).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(
+      fastPage.locator('img[alt*="题图片"]').first(),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(fastPage.getByText(DESCRIPTION)).toHaveCount(0);
     await waitForMap(fastPage);
     const coordinate = await clickMap(fastPage);
     expect(coordinate).toMatch(/^-?\d+\.\d+, -?\d+\.\d+$/);
     await submitFirstAnswer(fastPage);
 
     // 慢网玩家同样可以拿到地图（真实瓦片经同源代理）。
-    await expect(slowPage.getByText(DESCRIPTION)).toBeVisible({
-      timeout: 20_000,
-    });
+    await expect(
+      slowPage.locator('img[alt*="题图片"]').first(),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(slowPage.getByText(DESCRIPTION)).toHaveCount(0);
     await waitForMap(slowPage);
 
     // 玩家页始终不出现房主内部备注。

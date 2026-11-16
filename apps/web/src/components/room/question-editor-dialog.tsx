@@ -253,7 +253,7 @@ export function QuestionEditorDialog({
               {locked && <Badge variant="warning">本场已锁定</Badge>}
             </DialogTitle>
             <DialogDescription>
-              一张图片对应一个标准地点。玩家答题时看不到答案、备注和坐标。
+              一张图片对应一个标准地点。玩家答题时看不到地点名称、地点简介、备注和坐标。
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -361,16 +361,19 @@ export function QuestionEditorDialog({
             </section>
 
             <div className="space-y-2">
-              <Label htmlFor="q-description">题目说明</Label>
+              <Label htmlFor="q-description">地点简介（可选）</Label>
               <Textarea
                 id="q-description"
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                placeholder="可选，例如“这张照片拍摄于某处观景台”。玩家可见。"
+                placeholder="可选，例如“位于西湖白堤东端，始建于唐代”。仅在公布答案后显示，支持 Markdown。"
                 disabled={locked}
                 rows={3}
                 maxLength={1000}
               />
+              <p className="text-muted-foreground text-[11px]">
+                答题与准备阶段不显示；公布答案后与地点名称一起展示，支持标题、列表、强调和链接。
+              </p>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">

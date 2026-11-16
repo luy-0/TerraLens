@@ -193,11 +193,7 @@ export function PlayerQuestionView({
                 {preparing ? "准备中" : expired ? "等待结果" : "答题中"}
               </Badge>
             </div>
-            {!preparing && question.description && (
-              <p className="mt-2 text-sm leading-relaxed">
-                {question.description}
-              </p>
-            )}
+            {/* 地点简介只在公布答案后与地点名称一起展示，答题/准备期不显示。 */}
           </div>
         </div>
 

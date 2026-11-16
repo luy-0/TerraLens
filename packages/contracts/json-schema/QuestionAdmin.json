@@ -73,7 +73,7 @@
       ]
     },
     "description": {
-      "description": "玩家可见的公开说明；与仅房主可见的 notes 相互独立。",
+      "description": "可选地点简介，支持安全 Markdown，仅答案阶段（结果/历史）与地点名称一起公开；准备与答题阶段为空，不包含 notes。",
       "type": "string"
     },
     "answer": {

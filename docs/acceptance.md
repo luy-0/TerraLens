@@ -283,3 +283,29 @@
 - 分 3 批：① 后端与契约（`apps/server`、`packages/contracts`，含 Key 恢复、题数派生、统一揭题、迁移与服务端测试）；② 前端（`apps/web`、`pnpm-lock.yaml`，含文案、结果图片布局、校时同步、DOM 与时钟测试及依赖）；③ 浏览器回归 / 文档（`tests/e2e`、`docs`、`AGENTS.md`、`README.md`）。
 - 提交前核对 `git status` / `git diff --stat` 均属本轮授权迭代；暂存清单不含凭据、`.env`、运行数据库 / WAL、`uploads`、`data/`、`releases/`、构建产物、`test-results` / trace / 截图或大型地图数据；未使用 `git add -f`。
 - 具体 hash 以 `git log --oneline -3` 为准；本批提交**未 push**。
+
+## 14. 本轮地点简介 Markdown 收口
+
+- 范围：`description` 统一为“可选地点简介，支持 Markdown，仅答案阶段展示”；准备/答题阶段玩家视图为空，结果/历史含简介，`notes` 始终不泄露；前端安全 Markdown 增加 h1–h6 与 `defaultUrlTransform` + 协议白名单。
+- 规则：地点名称必填；地点简介可选。作答 / 准备阶段的服务器输出与玩家视图均为空简介，只有结果 / 历史阶段与地点名称一起渲染 Markdown。
+
+### 14.1 本轮实际执行（含真实退出码）
+
+| 步骤 | 结果 | 证据 |
+| --- | --- | --- |
+| `pnpm build:contracts` | **exit 0** | `<LOCAL_TEMP_PATH>` |
+| `pnpm schemas` | **exit 0**（JSON Schema 重新生成） | `20261116-171242-pnpm-schemas.log` |
+| `pnpm typecheck` | **exit 0**（contracts + web + server） | `20261116-171242-pnpm-typecheck.log` |
+| `pnpm test:server` | **exit 0**；Test Files 15 passed (15)，Tests 72 passed (72) | `test-server.log`、`test-server.exit` |
+| `pnpm test:web` | **exit 0**；Test Files 8 passed (8)，Tests 42 passed (42)（含新增 `location-intro.test.tsx`） | `test-web.log`、`test-web.exit` |
+| `pnpm build` | **exit 0**（contracts → web → server） | `build.log`、`build.exit` |
+| `git diff --check` | **exit 0**（无空白错误） | `git-diff-check.log`、`git-diff-check.exit` |
+
+- 旧 `integration-contract` 中“公开阶段返回简介”的断言已按新规则改为公开阶段简介为空、结果 / 历史阶段返回简介，随后后端 suite 才达到 15 files / 72 tests 全通过。
+- 覆盖点：简介在作答 / 准备阶段服务器输出为空；结果 / 历史与名称一起渲染 Markdown；简介可选而地点名称必填；`notes` 不泄露。
+
+### 14.2 明确的未运行边界
+
+- 未运行 `pnpm test:e2e`（`core-game`、`player-result-layout`、`question-reveal` 未在本轮窗口重跑）；E2E 结果不得视为已通过。
+- 未做实体手机扫码、现场投影仪与跨设备肉眼校准。
+- 第 1–13 节历史结论（含第 13 节部署记录与第 12 节待验证项）保持原样，不回写。

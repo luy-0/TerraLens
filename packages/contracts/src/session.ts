@@ -18,7 +18,7 @@ export const SessionQuestionPublicSchema = Type.Object(
     }),
     description: Type.String({
       description:
-        '玩家可见的公开说明；答题阶段（含揭题前准备期）即可读取，用于提前预加载，不包含 notes。揭题前客户端不得展示。',
+        '可选地点简介。准备期与答题阶段恒为空字符串，揭晓答案后才随 locationName 一起公开；不包含 notes。',
     }),
     locationName: Type.Union([Type.String(), Type.Null()], {
       description: '答案揭晓前恒为 null。',
@@ -168,7 +168,8 @@ export const QuestionResultQuestionSchema = Type.Object(
     index: Type.Integer({ minimum: 0 }),
     imageUrl: Type.Union([Type.String(), Type.Null()]),
     description: Type.String({
-      description: '题目当前公开说明；历史/结果使用同一 description，不暴露 notes。',
+      description:
+        '题目当前地点简介（可为空，支持安全 Markdown）；仅结果/历史公开，与 locationName 一起展示，不暴露 notes。',
     }),
     locationName: Type.Union([Type.String(), Type.Null()]),
     answer: Type.Union([CoordinatesSchema, Type.Null()]),

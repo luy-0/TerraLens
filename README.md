@@ -144,7 +144,7 @@ MapTiler 容器启动 / 停止见 [infrastructure/maptiler/README.md](infrastruc
 - 玩家身份 30 天，管理会话 7 天；管理 Key 只存摘要，MVP 无轮换。
 - 恢复主持人只需管理 Key：服务端按 Key 摘要查找所属房间并导航，无需房间号；Key 只放请求体，不进入 URL、二维码或浏览器存储。
 - 管理权限按房间生效；房主不参与排名，同房间管理 Cookie 不能 join / submit，其他房间可作玩家。
-- 题目 `description` 玩家可见，`notes` 仅房主可见。
+- 题目 `description` 是可选地点简介，支持安全 Markdown，仅答案阶段展示；`notes` 仅房主可见。
 - 本题结果不自动推进；下一题 / 总成绩只由房主触发。
 - 服务器截止时间权威；超时与手动结束共用一次结算，版本 + 幂等键防止重复推进。
 - 不建 Guest / Round / 题目内容快照；历史展示题目当前内容，已结算得分不重算。

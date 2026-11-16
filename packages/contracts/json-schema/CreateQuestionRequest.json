@@ -15,7 +15,7 @@
     },
     "description": {
       "maxLength": 1000,
-      "description": "玩家可见的公开说明。",
+      "description": "可选地点简介，支持安全 Markdown，仅答案阶段（结果/历史）展示；不渲染 raw HTML，不包含 notes。",
       "type": "string"
     },
     "answer": {

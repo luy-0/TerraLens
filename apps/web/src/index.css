@@ -103,6 +103,87 @@
   }
 }
 
+/* 地点简介（安全 Markdown）的基础排版 */
+.location-intro {
+  font-size: 0.875rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.location-intro > :first-child {
+  margin-top: 0;
+}
+.location-intro > :last-child {
+  margin-bottom: 0;
+}
+.location-intro > * + * {
+  margin-top: 0.5rem;
+}
+.location-intro h1,
+.location-intro h2,
+.location-intro h3,
+.location-intro h4,
+.location-intro h5,
+.location-intro h6 {
+  color: var(--foreground);
+  font-weight: 600;
+  line-height: 1.35;
+  margin-top: 0.9em;
+}
+.location-intro h1 {
+  font-size: 1.25rem;
+}
+.location-intro h2 {
+  font-size: 1.1rem;
+}
+.location-intro h3 {
+  font-size: 1rem;
+}
+.location-intro h4 {
+  font-size: 0.9rem;
+}
+.location-intro h5 {
+  font-size: 0.875rem;
+}
+.location-intro h6 {
+  color: var(--muted-foreground);
+  font-size: 0.85rem;
+}
+.location-intro ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.location-intro ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+.location-intro li + li {
+  margin-top: 0.2rem;
+}
+.location-intro strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.location-intro em {
+  font-style: italic;
+}
+.location-intro a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.location-intro blockquote {
+  border-left: 2px solid var(--border);
+  color: var(--muted-foreground);
+  padding-left: 0.75rem;
+}
+.location-intro code {
+  background: var(--muted);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 0.1em 0.3em;
+}
+
 /* mapcn popup + attribution styling */
 .maplibregl-popup-content {
   background: transparent !important;

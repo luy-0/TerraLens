@@ -109,8 +109,7 @@ export function QuestionList({
                   </Badge>
                 </div>
                 <p className="text-muted-foreground mt-0.5 truncate text-[11px]">
-                  {question.description ||
-                    question.note ||
+                  {question.note ||
                     (question.answer
                       ? "已设置答案位置"
                       : question.imageUrl

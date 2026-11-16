@@ -47,6 +47,8 @@ export interface Coordinates {
 
 export interface AnswerLocation {
   name: string;
+  /** 可选地点简介；仅结果 / 历史展示，支持安全 Markdown。 */
+  description: string;
   coordinates: Coordinates;
 }
 
@@ -207,6 +209,8 @@ export interface HistoryQuestionDetail {
   index: number;
   imageUrl: string | null;
   locationName: string | null;
+  /** 地点简介；历史展示题目当前内容，空字符串表示未填写。 */
+  description: string;
   answer: Coordinates | null;
   submissions: SubmissionResult[];
   unansweredPlayers: PlayerSummary[];

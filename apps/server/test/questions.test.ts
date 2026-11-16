@@ -62,7 +62,11 @@ describe('question lifecycle, readiness, ordering and locking', () => {
     );
     expect(draft.status).toBe(201);
     expect(draft.data.status).toBe('draft');
-    expect(draft.data.readiness.missing).toEqual(['locationName', 'answer']);
+    expect(draft.data.description).toBe('');
+    expect(draft.data.readiness).toEqual({
+      isReady: false,
+      missing: ['locationName', 'answer'],
+    });
 
     const incomplete = await host.request(
       'PATCH',
@@ -85,6 +89,8 @@ describe('question lifecycle, readiness, ordering and locking', () => {
     );
     expect(ready.status).toBe(200);
     expect(ready.data.status).toBe('ready');
+    // 地点简介为空不影响就绪；就绪只要求图片、地点名称与答案坐标。
+    expect(ready.data.description).toBe('');
     expect(ready.data.readiness).toEqual({ isReady: true, missing: [] });
 
     const edited = await host.request<QuestionAdmin>(

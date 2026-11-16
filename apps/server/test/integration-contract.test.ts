@@ -32,7 +32,7 @@ describe('ADR integration at HTTP boundary', () => {
     await test.cleanup();
   });
 
-  it('keeps public description separate from host notes and restores only my submission', async () => {
+  it('reveals location description only in results, hides notes, and restores only my submission', async () => {
     const host = new TestClient(test.app);
     const room = await createRoom(host, {
       answerDurationSeconds: 10,
@@ -72,12 +72,12 @@ describe('ADR integration at HTTP boundary', () => {
     );
 
     const initialP1 = (await getSession(p1.client, code)) as SessionPlayerView;
-    expect(initialP1.currentQuestion?.description).toBe(
-      '玩家可见的公开说明-v1',
-    );
+    expect(initialP1.currentQuestion?.description).toBe('');
     expect(initialP1.currentQuestion).not.toHaveProperty('notes');
     expect(initialP1.me.submission).toBeNull();
-    expect(JSON.stringify(initialP1)).not.toContain('HOST-INTERNAL-NOTES');
+    const initialP1Serialized = JSON.stringify(initialP1);
+    expect(initialP1Serialized).not.toContain('玩家可见的公开说明-v1');
+    expect(initialP1Serialized).not.toContain('HOST-INTERNAL-NOTES');
 
     const answerA = { lat: 10.1111, lng: 20.2222 };
     const answerB = { lat: 30.3333, lng: 40.4444 };

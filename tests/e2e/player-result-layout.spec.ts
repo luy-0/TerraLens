@@ -172,11 +172,8 @@ async function expectMapAttribution(page: Page): Promise<void> {
   expect(text).toContain('OpenStreetMap');
 }
 
-/** 等待“真实可作答”：公开说明可见 + 题目图片真实解码 + 地图 canvas 可用。 */
+/** 等待“真实可作答”：题目图片真实解码 + 地图 canvas 可用。地点简介仅结果阶段展示。 */
 async function waitForAnswerReady(page: Page): Promise<void> {
-  await expect(page.getByText(QUESTION_DESCRIPTION)).toBeVisible({
-    timeout: 45_000,
-  });
   // 答题页不是 <main> 容器，因此按 alt 定位题目图片本身。
   const questionImage = page.locator('img[alt*="题图片"]').first();
   await expect(questionImage).toBeVisible({ timeout: 45_000 });
@@ -646,7 +643,7 @@ test('玩家结果布局：图片在上、答案在下、单图与未作答分�
       editorDialog.getByRole('heading', { name: /编辑题目/ }),
     ).toBeVisible();
     await expectNoDeveloperCopy(hostPage, '题目编辑弹窗');
-    await expect(editorDialog.getByLabel('题目说明')).toHaveValue(
+    await expect(editorDialog.getByLabel('地点简介')).toHaveValue(
       QUESTION_DESCRIPTION,
     );
     await closeTopDialog(hostPage);
@@ -669,9 +666,10 @@ test('玩家结果布局：图片在上、答案在下、单图与未作答分�
     await expect(hostPage.getByText(/已加入 3 位玩家/)).toBeVisible();
 
     await hostPage.getByRole('button', { name: '开始本场' }).click();
-    await expect(hostPage.getByText(QUESTION_DESCRIPTION)).toBeVisible({
-      timeout: 45_000,
-    });
+    await expect(
+      hostPage.locator('img[alt*="题图片"]').first(),
+    ).toBeVisible({ timeout: 45_000 });
+    await expect(hostPage.getByText(QUESTION_DESCRIPTION)).toHaveCount(0);
 
     // ---------- 等待真实可作答（不依赖固定睡眠） ----------
     for (const page of [desktopPage, mobilePage, idlePage]) {
@@ -680,9 +678,9 @@ test('玩家结果布局：图片在上、答案在下、单图与未作答分�
     await expectMapAttribution(desktopPage);
     await expectMapAttribution(mobilePage);
 
-    // 答题阶段：公开说明可见，内部备注与标准答案不可见。
+    // 答题阶段：地点简介不可见，内部备注与标准答案不可见。
     for (const page of [desktopPage, mobilePage, idlePage]) {
-      await expect(page.getByText(QUESTION_DESCRIPTION)).toBeVisible();
+      await expect(page.getByText(QUESTION_DESCRIPTION)).toHaveCount(0);
       await expect(page.getByText(QUESTION_NOTE)).toHaveCount(0);
       await expect(page.getByText(QUESTION_NAME)).toHaveCount(0);
       await expect(page.getByText('本题正确答案')).toHaveCount(0);
@@ -772,6 +770,7 @@ test('玩家结果布局：图片在上、答案在下、单图与未作答分�
     expect(results.phase).toBe('question_result');
     expect(results.questionId).toBe(answerPreview?.id);
     expect(results.question.locationName).toBe(QUESTION_NAME);
+    expect(results.question.description).toBe(QUESTION_DESCRIPTION);
     expect(results.question.answer).not.toBeNull();
     expect(results.answeredCount).toBe(2);
     expect(results.playerCount).toBe(3);
@@ -898,6 +897,7 @@ test('玩家结果布局：图片在上、答案在下、单图与未作答分�
       ).toBeVisible();
       await expect(mapCard.getByText('我的提交', { exact: true })).toBeVisible();
       await expect(page.getByText(QUESTION_NAME, { exact: true })).toBeVisible();
+      await expect(page.getByText(QUESTION_DESCRIPTION)).toBeVisible();
       await expect(answerCard.getByText(answerCoordinate)).toBeVisible();
       await expect(answerCard.getByText('我的提交')).toBeVisible();
       await expect(

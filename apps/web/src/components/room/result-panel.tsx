@@ -9,6 +9,7 @@ import {
 import { LocationPicker, type MapPoint } from "@/components/map/location-picker";
 import { EmptyState } from "@/components/room/empty-state";
 import { ImagePanel } from "@/components/room/image-panel";
+import { LocationIntro } from "@/components/room/location-intro";
 import { PlayerAvatar } from "@/components/room/player-list";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -197,6 +198,10 @@ export function ResultPanel({
           <p className="font-serif text-2xl leading-snug font-semibold">
             {result.correctAnswer.name || "未命名地点"}
           </p>
+          <LocationIntro
+            source={result.correctAnswer.description}
+            className="mt-2"
+          />
           <p className="text-muted-foreground mt-1.5 flex items-center gap-1.5 font-mono text-[11px]">
             <MapPin className="size-3.5" />
             {formatCoordinates(

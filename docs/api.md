@@ -218,11 +218,11 @@ API_PATHS.roomEvents('012345');
 
 `POST /api/rooms/:joinCode/copy` 无请求体。返回 201，新房间号、新管理 Key；复制设置、全部题目内容（新题目 ID）和顺序，不复制赛次/历史/提交。题目图片资源共享同一 asset，因此源房间与复制房间的房主都可按各自房间读取该图。
 
-## 4. 题目、说明与图片
+## 4. 题目、地点简介与图片
 
 ### 4.1 题目字段
 
-- `description`：玩家可见公开说明，字符串，默认 `''`。
+- `description`：可选地点简介，支持 Markdown，仅答案阶段展示；字符串，默认 `''`。准备期与答题阶段玩家视图恒为空字符串，答案揭晓后随地点名称公开，且不包含 `notes`。
 - `notes`：仅房主可见内部备注，**永远不进入玩家 DTO、SSE、结果或历史公开部分**。
 - `locationName`：地点名称；答案揭晓前玩家读取为 `null`。
 - `answer`：WGS84 标准答案；只在结果 / 总成绩阶段对玩家公开。
@@ -235,7 +235,7 @@ API_PATHS.roomEvents('012345');
 {
   "imageId": "…",
   "locationName": "上海外滩",
-  "description": "这是玩家看到的公开说明",
+  "description": "可选地点简介，支持 Markdown，仅答案阶段展示",
   "notes": "这是仅房主可见的备注",
   "answer": { "lat": 31.2304, "lng": 121.4737 },
   "tags": ["城市"],
@@ -307,7 +307,7 @@ API_PATHS.roomEvents('012345');
     "id": "…",
     "index": 0,
     "imageUrl": "/api/images/…",
-    "description": "玩家可见公开说明",
+    "description": "",
     "locationName": null,
     "answer": null,
     "revealed": false
@@ -329,14 +329,14 @@ API_PATHS.roomEvents('012345');
 }
 ```
 
-`me.submission` 是**本人当前题最后一次成功提交**，只按当前玩家过滤；未提交为 `null`。刷新 / 重连应使用该字段恢复 marker，不要依赖本地缓存。`submission` 不含距离 / 得分，避免反推答案。其他玩家坐标只在结果阶段公开。
+`me.submission` 是**本人当前题最后一次成功提交**，只按当前玩家过滤；未提交为 `null`。刷新 / 重连应使用该字段恢复 marker，不要依赖本地缓存。`submission` 不含距离 / 得分，避免反推答案。其他玩家坐标只在结果阶段公开。准备期与答题阶段的 `currentQuestion.description` 恒为 `''`；地点简介支持 Markdown，仅答案阶段（本题结果 / 历史）展示。
 
 #### 统一揭题时间字段
 
 - `questionStartedAt`：本题**统一揭题时刻**（绝对时间）。`start` / `next-question` 成功后写入 = 动作时间 + 5 秒准备期（契约常量 `QUESTION_REVEAL_DELAY_MS`）。该字段复用现有的 `question_started_at` 列，不新增实体、不新增阶段。
 - `deadlineAt`：等于 `questionStartedAt + settings.answerDurationSeconds * 1000`；准备期**不计入**作答时长。
 - 刷新、重连、准备期晚加入都读取同一个绝对时刻，不会重新等待一轮 5 秒；晚到的客户端到点立即揭题。
-- 准备期内完整视图已下发本题 `imageUrl` 与 `description`，供客户端预加载；但 `revealed` 仍为 `false`，`locationName` / `answer` 为 `null`。客户端必须隐藏图片、题干与地图操作，只显示最长 5 秒的准备倒计时。
+- 准备期内完整视图已下发本题 `imageUrl` 供客户端预加载；`description` 恒为 `''`，`revealed` 仍为 `false`，`locationName` / `answer` 为 `null`。客户端必须隐藏图片、题干与地图操作，只显示最长 5 秒的准备倒计时。
 - 服务端以自身时间裁决：`now < questionStartedAt` 时提交返回 409 `question_not_started`，手动结束本题同样返回 409 `question_not_started`；`SessionAdminView.canEndQuestion` 在准备期为 `false`。
 - `canEndQuestion` 只取决于“是否已过揭题时刻”（`answering` 且 `now >= questionStartedAt`），**与已提交人数无关**：零提交时揭题后同样可结束。准备期拉到的视图会缓存 `canEndQuestion=false`，客户端到点后应重新读取一次完整视图并在本地按绝对时刻解禁，最终仍以服务端 409 兜底。
 - UI 的“本题已结算 / 结果页”即 API 阶段 `question_result`；`GET /api/rooms/:joinCode/session/results` 返回的 `result` 对象只在 `question_result` / `finished` 可读。文档与验收表中“结果阶段”均指该 API 阶段名。
@@ -420,7 +420,7 @@ Idempotency-Key: <8–200 字符，建议 UUID>
     "id": "…",
     "index": 0,
     "imageUrl": "/api/images/…",
-    "description": "玩家可见公开说明",
+    "description": "可选地点简介，支持 Markdown，仅答案阶段展示",
     "locationName": "上海外滩",
     "answer": { "lat": 31.2304, "lng": 121.4737 }
   },
@@ -442,7 +442,7 @@ Idempotency-Key: <8–200 字符，建议 UUID>
 }
 ```
 
-结果只含 `description`，不含 `notes`。
+结果只含 `description`（可选地点简介，支持 Markdown，仅答案阶段展示），不含 `notes`。
 
 ### 5.5 排名
 
@@ -485,7 +485,7 @@ Idempotency-Key: <8–200 字符，建议 UUID>
 
 ## 6. SSE
 
-`GET /api/rooms/:joinCode/events`，`text/event-stream`。需要该房间管理 Cookie 或任意玩家 Cookie；连接后立即收到一次最新 `room-state`。摘要不包含答案、说明中的内部备注、玩家昵称或任何坐标。
+`GET /api/rooms/:joinCode/events`，`text/event-stream`。需要该房间管理 Cookie 或任意玩家 Cookie；连接后立即收到一次最新 `room-state`。摘要不包含答案、地点简介、内部备注、玩家昵称或任何坐标。
 
 事件名固定为：
 

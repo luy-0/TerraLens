@@ -145,7 +145,7 @@ test('真实浏览器完整游戏：主持+3玩家/双手机视口、地图提�
     // 公开说明与内部备注是两个独立字段。
     await firstItem.getByRole('button', { name: '编辑题目' }).click();
     const editor = hostPage.locator('[data-slot="dialog-content"]');
-    await expect(editor.getByLabel('题目说明')).toHaveValue(firstDescription);
+    await expect(editor.getByLabel('地点简介')).toHaveValue(firstDescription);
     await expect(editor.getByLabel('内部备注')).toHaveValue(firstNote);
     await closeTopDialog(hostPage);
 
@@ -176,10 +176,13 @@ test('真实浏览器完整游戏：主持+3玩家/双手机视口、地图提�
     await expect(hostPage.getByText(/已加入 3 位玩家/)).toBeVisible();
 
     await hostPage.getByRole('button', { name: '开始本场' }).click();
-    await expect(hostPage.getByText(firstDescription)).toBeVisible();
-    await expect(playerOnePage.getByText(firstDescription)).toBeVisible();
-    await expect(playerTwoPage.getByText(firstDescription)).toBeVisible();
-    await expect(playerThreePage.getByText(firstDescription)).toBeVisible();
+    // 答题已开始以题目图片可见为判定；地点简介只在结果阶段展示。
+    await expect(
+      playerOnePage.locator('img[alt="第 1 题图片"]').first(),
+    ).toBeVisible({ timeout: 30_000 });
+    for (const page of [hostPage, playerOnePage, playerTwoPage, playerThreePage]) {
+      await expect(page.getByText(firstDescription)).toHaveCount(0);
+    }
     await expect(playerOnePage.getByText(firstNote)).toHaveCount(0);
     await expect(playerTwoPage.getByText(firstNote)).toHaveCount(0);
 
@@ -213,7 +216,10 @@ test('真实浏览器完整游戏：主持+3玩家/双手机视口、地图提�
     await submitFirstAnswer(playerOnePage);
 
     await playerOnePage.reload();
-    await expect(playerOnePage.getByText(firstDescription)).toBeVisible();
+    await expect(
+      playerOnePage.locator('img[alt="第 1 题图片"]').first(),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(playerOnePage.getByText(firstDescription)).toHaveCount(0);
     await expect(playerOnePage.getByTestId('player-selected-coordinate')).toHaveText(
       firstCoordinate,
     );
@@ -222,7 +228,10 @@ test('真实浏览器完整游戏：主持+3玩家/双手机视口、地图提�
     expect(secondCoordinate).not.toBe(firstCoordinate);
     await submitUpdatedAnswer(playerOnePage);
     await playerOnePage.reload();
-    await expect(playerOnePage.getByText(firstDescription)).toBeVisible();
+    await expect(
+      playerOnePage.locator('img[alt="第 1 题图片"]').first(),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(playerOnePage.getByText(firstDescription)).toHaveCount(0);
     await expect(playerOnePage.getByTestId('player-selected-coordinate')).toHaveText(
       secondCoordinate,
     );
@@ -238,6 +247,7 @@ test('真实浏览器完整游戏：主持+3玩家/双手机视口、地图提�
     await expect(hostPage.getByText('本题已结算')).toBeVisible();
     await expect(hostPage.getByRole('button', { name: '下一题' })).toBeVisible();
     await expect(playerOnePage.getByText(firstQuestion, { exact: true })).toBeVisible();
+    await expect(playerOnePage.getByText(firstDescription)).toBeVisible();
     await expect(playerOnePage.getByText('我的本题得分')).toBeVisible();
     await expect(playerTwoPage.getByText(/未提交：黑岩/)).toBeVisible();
     await screenshot(playerOnePage, testInfo, 'player-q1-result');
@@ -245,13 +255,23 @@ test('真实浏览器完整游戏：主持+3玩家/双手机视口、地图提�
     // 玩家 1 断网，主持人推进到第 2 题；恢复后 SSE 重连/轮询补齐。
     await playerOneContext.setOffline(true);
     await hostPage.getByRole('button', { name: '下一题' }).click();
-    await expect(hostPage.getByText(secondDescription)).toBeVisible();
+    await expect(
+      hostPage.locator('img[alt="第 2 题图片"]').first(),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(hostPage.getByText(secondDescription)).toHaveCount(0);
     await playerOneContext.setOffline(false);
-    await expect(playerOnePage.getByText(secondDescription)).toBeVisible({
-      timeout: 30_000,
-    });
-    await expect(playerTwoPage.getByText(secondDescription)).toBeVisible();
-    await expect(playerThreePage.getByText(secondDescription)).toBeVisible();
+    await expect(
+      playerOnePage.locator('img[alt="第 2 题图片"]').first(),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(playerOnePage.getByText(secondDescription)).toHaveCount(0);
+    await expect(
+      playerTwoPage.locator('img[alt="第 2 题图片"]').first(),
+    ).toBeVisible();
+    await expect(playerTwoPage.getByText(secondDescription)).toHaveCount(0);
+    await expect(
+      playerThreePage.locator('img[alt="第 2 题图片"]').first(),
+    ).toBeVisible();
+    await expect(playerThreePage.getByText(secondDescription)).toHaveCount(0);
     await expect(
       playerOnePage.getByLabel(/已同步|正在重连/).first(),
     ).toBeVisible({ timeout: 20_000 });
@@ -269,6 +289,7 @@ test('真实浏览器完整游戏：主持+3玩家/双手机视口、地图提�
       hostPage.getByRole('button', { name: '查看总成绩并结束' }),
     ).toBeVisible();
     await expect(playerOnePage.getByText(secondQuestion, { exact: true })).toBeVisible();
+    await expect(playerOnePage.getByText(secondDescription)).toBeVisible();
     await screenshot(playerOnePage, testInfo, 'player-q2-result');
 
     await hostPage.getByRole('button', { name: '查看总成绩并结束' }).click();
@@ -310,7 +331,9 @@ test('真实浏览器完整游戏：主持+3玩家/双手机视口、地图提�
     ).toBeVisible();
     await expect(hostPage.getByText('第 2 场', { exact: true })).toBeVisible();
     await hostPage.getByRole('button', { name: '开始本场' }).click();
-    await expect(hostPage.getByText(firstDescription)).toBeVisible();
+    await expect(
+      hostPage.locator('img[alt="第 1 题图片"]').first(),
+    ).toBeVisible({ timeout: 20_000 });
     // 零提交：准备期视图里 canEndQuestion=false，揭题后必须自动恢复可结束
     // （无提交时没有其他事件推动刷新，仍不能停在不可操作状态）。
     await expect(hostPage.getByText(/已提交/)).toBeVisible();
@@ -319,7 +342,10 @@ test('真实浏览器完整游戏：主持+3玩家/双手机视口、地图提�
     ).toBeEnabled({ timeout: 15_000 });
     await endQuestionFromHost(hostPage);
     await hostPage.getByRole('button', { name: '下一题' }).click();
-    await expect(hostPage.getByText(secondDescription)).toBeVisible();
+    await expect(
+      hostPage.locator('img[alt="第 2 题图片"]').first(),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(hostPage.getByText(secondDescription)).toHaveCount(0);
     await endQuestionFromHost(hostPage);
     await hostPage.getByRole('button', { name: '查看总成绩并结束' }).click();
     await expect(

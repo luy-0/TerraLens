@@ -31,7 +31,7 @@
       ]
     },
     "description": {
-      "description": "题目当前公开说明；历史/结果使用同一 description，不暴露 notes。",
+      "description": "题目当前地点简介（可为空，支持安全 Markdown）；仅结果/历史公开，与 locationName 一起展示，不暴露 notes。",
       "type": "string"
     },
     "locationName": {

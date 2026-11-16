@@ -181,7 +181,7 @@
               ]
             },
             "description": {
-              "description": "玩家可见的公开说明；答题阶段（含揭题前准备期）即可读取，用于提前预加载，不包含 notes。揭题前客户端不得展示。",
+              "description": "可选地点简介。准备期与答题阶段恒为空字符串，揭晓答案后才随 locationName 一起公开；不包含 notes。",
               "type": "string"
             },
             "locationName": {
