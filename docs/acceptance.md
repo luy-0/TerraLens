@@ -437,3 +437,43 @@
 - 数据保留核验（`sqlite3 -readonly`，备份库与主库对比）：rooms 8、players 5、player_sessions 5、admin_sessions 10、image_assets 5、questions 8、game_sessions 6、submissions 5、idempotency_keys 13，**两库逐表计数完全一致**；`PRAGMA foreign_key_check` 两库均为空；迁移数备份 4 → 主库 5，新增为 0004（`15a30853cffc854c…`，管理 Key 原值列），即部署时应用且未丢失业务数据；主库 8 个既有房间 `management_key` 仍为 NULL（legacy 摘要保留），符合旧房间一次性兼容设计。
 - 地图：`ec674e2` 固定提交中的 maps 已导出到 `release/maps`，且 `release/web/maps` 与之完全相同（`diff -rq` 无差异）；两份样式文件内容等于 HEAD 提交版本（sha256 前缀 dark `e42239d6`、light `1698e741`）。工作区当前未提交的市界相关地图改动**未发布**。
 - 未运行：本轮未运行 `pnpm test:e2e` / Playwright 浏览器流程，未对生产功能做任何写入型测试；MapTiler 未启动、未重启、未变动；未 push。因此 16.3 的浏览器交互未覆盖结论不变，本节只证明部署与只读可达性。
+
+## 19. 2026-11-16 房间城市搜索开关（离线城市清单 / 玩家视野辅助）
+
+- 口径：独立追加，不回写第 1–18 节历史结论。第 17–18 节属并行的图片预览 / 地图全屏迭代记录（本文件在其后按迭代继续编号）。
+- 状态：**部分通过**。后端 / 前端单测、`typecheck`、`schemas`、`build`、`git diff --check` 与部署后只读 HTTP 检查实际通过；**未运行**浏览器 E2E（`tests/e2e` 冻结未改未跑）、**未做**实体手机视觉与输入法真机验收。
+- ADR：`docs/adr/2026-11-16-room-city-search.md`；数据口径：`docs/data/city-search-places.md`；部署记录：`docs/deployment-2026-11-16-room-city-search.md`。
+
+### 19.1 实现范围（已落盘）
+
+- 契约：`RoomSettings.enableCitySearch: boolean`（默认 `false`），`UpdateRoomSettingsRequest.enableCitySearch` 可选，`CreateRoomRequest.settings` 可覆盖；`json-schema/` 重新生成。
+- 服务端：设置仍存 JSON、无 SQL 迁移；`normalizeRoomSettings` 只在显式 `true` 时开启（缺失 / `null` / 非布尔的旧数据规范化为 `false`）；PATCH 至少提供 `answerDurationSeconds` / `enableCitySearch` 之一，原始 JSON 类型严格校验（字符串 `"true"` 400）；权限与阶段锁定沿用既有规则（非本房间管理会话 401/403，`answering` / `question_result` 改设置 409 `room_locked`），等待赛次同步并推进 `phaseVersion`，复制房间保留开关。
+- 前端：`RoomSettings.enableCitySearch` / `SessionInfo.enableCitySearch` 与契约一对一映射；房主设置卡开关；玩家入口 `shouldEnableCitySearch(赛次开关, canPick)`，只在已揭题且本题未结束时渲染；`CitySearchControl` + `CitySearchFlyTo` 选中只 `map.flyTo(zoom 9.6)`，不经过 `onChange` / marker / 提交接口；`scripts/generate-city-search-places.mjs` 生成 `apps/web/src/data/city-search-places.json`（297 条 = 293 地级市 + 4 直辖市），前端只读。
+
+### 19.2 逐命令真实结果
+
+| 命令 | 真实 exit | 结果 |
+| --- | --- | --- |
+| `pnpm test:server` | 0 | **17 files / 85 tests passed**（含新增 `test/room-city-search.test.ts` 8 例）——本轮实现阶段执行，之后只改前端与文档，未重跑 |
+| `pnpm test:web` | 0 | **16 files / 86 tests passed**（本轮新增 4 files / 20 例） |
+| `pnpm typecheck` | 0 | contracts + web + server 全通过 |
+| `pnpm schemas` | 0 | 55 个 JSON Schema 生成成功 |
+| `pnpm build` / `pnpm build:web` | 0 | contracts → web → server；`dist/assets/index-DhwbFKkW.js` 858.96 kB |
+| `git diff --check` | 0 | 无空白错误 |
+
+### 19.3 新增测试断言（真实结果，不是计划）
+
+- 后端 `apps/server/test/room-city-search.test.ts`（8 例）：新房间默认关闭 / 创建时可显式开启；只提交开关时保留时长并持久化；非法类型与空 PATCH 400（含字符串 `"true"`）；匿名 401 / 玩家 401 / 跨房间 403；等待赛次同步开关并推进版本、玩家使用当前赛次设置；进行中改开关 409 且状态不变；复制房间保留开关；旧房间 / 旧赛次缺少字段规范化为关闭。
+- 前端 `apps/web/src/lib/city-search.test.ts`（8 例）：空查询 / 空白查询、名称精确与前缀与包含、省份、`aliases`、`limit`、脏数据规范化与 `id` 去重、非数组输入、入口 gate 真值表。
+- 前端 `apps/web/src/components/map/city-search-control.test.tsx`（5 例）：打开与选中只回传城市、面板 `fixed` + `max-h-[calc(100dvh-2rem)]` + `w-[calc(100vw-1.5rem)]` + 遮罩、键盘上下 / Enter / Escape 焦点回归、空结果与取消、**中文输入法组词期间 `isComposing` 与 `keyCode 229` 两条路径的 Enter / ArrowDown 都不选中且面板保持打开（组词结束后的 Enter 才确认）**、输入提示只含清单内真实示例（`杭州` / `盐城`，不含 `蓉城`）。
+- 前端 `apps/web/src/components/map/location-picker-city-search.test.tsx`（3 例）：选中城市只 `flyTo` 且不调 `onChange`、无新标记；**已有 `value` 坐标与 marker 时搜索后 `onChange` 不触发，坐标文本 `39.90000, 116.40000` 与 marker 数量 / 标题原样保留**；未开启 / `disabled` 时不渲染入口。
+- 前端 `apps/web/src/components/room/room-settings-card.test.tsx`（4 例）：默认关闭、切换后保存请求带 `enableCitySearch`、锁定态不可改、外部设置同步。
+- 变异验证（证明断言非空跑）：删除 `city-search-control.tsx` 中输入法守卫后，组词用例失败（1 failed），恢复后 5 例全部通过。
+- 构建产物核验：`apps/web/dist/assets/index-DhwbFKkW.js` 中 `搜索城市` / `杭州市` / `盐城市` / `enableCitySearch` / `输入城市名称` 均命中，且清单 **297 / 297** 个城市名全部出现在 bundle 中。
+
+### 19.4 明确的未覆盖 / 现场复核项
+
+- **未运行** `pnpm test:e2e` / 任何 Playwright 浏览器流程（`tests/e2e` 本轮冻结）。放大镜入口在真实手机上的点击、面板滚动、页面内全屏下的层级、候选列表触摸滚动均未做浏览器回归。
+- **未做真机输入法验收**：iOS / Android 中文输入法组词时 Enter 与方向键行为只在 jsdom 中按 `isComposing` / `keyCode 229` 断言，真机输入法差异属现场复核项。
+- 未做业务写入验收（未建房、未改设置、未提交答案）；未在浏览器确认房主开关与玩家入口的端到端联动。
+- 未启动 / 重启 MapTiler，未修改 `pre-test-mapcn`，未跑地图数据核验。

@@ -35,6 +35,7 @@ import type { ConnectionState } from "@/hooks/use-room-live";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/api/errors";
 import type { Coordinates, PlayerLiveView } from "@/lib/api/types";
+import { shouldEnableCitySearch } from "@/lib/city-search";
 import {
   formatCoordinates,
   formatDateTime,
@@ -248,6 +249,10 @@ export function PlayerQuestionView({
               value={selected}
               onChange={canPick ? setSelected : undefined}
               disabled={!canPick}
+              citySearchEnabled={shouldEnableCitySearch(
+                view.session.enableCitySearch,
+                canPick,
+              )}
               className="h-[44vh] min-h-64 lg:h-[44vh]"
               hint={
                 expired

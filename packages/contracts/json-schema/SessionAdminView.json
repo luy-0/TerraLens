@@ -93,10 +93,11 @@
     "settings": {
       "$id": "RoomSettings",
       "additionalProperties": false,
-      "description": "房间 / 赛次设置。进行中的赛次会锁定设置；题数由有序选题列表派生，不保存在设置中。",
+      "description": "房间 / 赛次设置。进行中的赛次会锁定设置；题数由有序选题列表派生，不保存在设置中。旧数据缺少 enableCitySearch 时按 false 处理。",
       "type": "object",
       "required": [
-        "answerDurationSeconds"
+        "answerDurationSeconds",
+        "enableCitySearch"
       ],
       "properties": {
         "answerDurationSeconds": {
@@ -104,6 +105,10 @@
           "maximum": 1800,
           "description": "每题作答时长（秒）。题数不是设置字段，而是由有序选题列表长度派生。",
           "type": "integer"
+        },
+        "enableCitySearch": {
+          "description": "是否允许玩家在答题地图中使用城市搜索定位视角；只移动视野，不选择或提交坐标。默认 false。",
+          "type": "boolean"
         }
       }
     },

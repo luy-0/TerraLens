@@ -131,18 +131,19 @@ API_PATHS.roomEvents('012345');
 ```json
 {
   "settings": {
-    "answerDurationSeconds": 60
+    "answerDurationSeconds": 60,
+    "enableCitySearch": false
   }
 }
 ```
 
-`settings` 可省略，默认每题 60 秒。房间设置不含题数：新房间从 0 题开始，题数完全由房主保存的有序选题列表长度派生，没有默认题数或 1–100 的业务上限。创建成功返回 201、六位数字 `joinCode`、`managementKey`，并设置 `tl_admin`；之后该房间的管理会话可再次读取这个 Key：
+`settings` 可省略，默认每题 60 秒、城市搜索关闭（`enableCitySearch: false`）。`enableCitySearch` 只控制玩家答题地图是否提供城市搜索入口；搜索只移动地图视野，不选择 / 修改坐标、不提交答案。房间设置不含题数：新房间从 0 题开始，题数完全由房主保存的有序选题列表长度派生，没有默认题数或 1–100 的业务上限。创建成功返回 201、六位数字 `joinCode`、`managementKey`，并设置 `tl_admin`；之后该房间的管理会话可再次读取这个 Key：
 
 ```json
 {
   "room": {
     "joinCode": "012345",
-    "settings": { "answerDurationSeconds": 60 },
+    "settings": { "answerDurationSeconds": 60, "enableCitySearch": false },
     "questionIds": [],
     "questionCount": 0,
     "readyQuestionCount": 0,
@@ -173,7 +174,7 @@ API_PATHS.roomEvents('012345');
 {
   "room": {
     "joinCode": "012345",
-    "settings": { "answerDurationSeconds": 60 },
+    "settings": { "answerDurationSeconds": 60, "enableCitySearch": false },
     "questionIds": [],
     "questionCount": 0,
     "readyQuestionCount": 0,
@@ -212,15 +213,17 @@ API_PATHS.roomEvents('012345');
 
 ### 3.5 房间设置与排序
 
-`PATCH /api/rooms/:joinCode/settings`，请求体只接受 `answerDurationSeconds`：
+`PATCH /api/rooms/:joinCode/settings`，请求体接受 `answerDurationSeconds` 与 `enableCitySearch`，至少提供一项：
 
 ```json
-{ "answerDurationSeconds": 90 }
+{ "answerDurationSeconds": 90, "enableCitySearch": true }
 ```
 
 - `answerDurationSeconds` 边界 10–1800，默认 60。
+- `enableCitySearch` 必须是布尔值，默认 `false`；旧房间 / 旧赛次缺少该字段时规范化为 `false`。
+- 未提供的字段保持原值；两个字段都缺失返回 400。
 - **题数不是设置字段**：旧客户端的 `questionCount` 会被拒绝（`additionalProperties: false`）。题目数量恒等于 `questionIds` 有序列表长度，`RoomAdminView.questionCount` 是只读派生值，`readyQuestionCount` 是派生就绪数。
-- 进行中的赛次（`answering` / `question_result`）锁定房间设置、顺序和所用题目，修改返回 409 `room_locked`；等待阶段允许修改并同步到等待赛次。
+- 进行中的赛次（`answering` / `question_result`）锁定房间设置、顺序和所用题目，修改返回 409 `room_locked`；等待阶段允许修改并同步到等待赛次。玩家始终使用当前赛次下发的 `settings`。
 
 `PUT /api/rooms/:joinCode/questions/order`：
 

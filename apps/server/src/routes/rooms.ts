@@ -28,12 +28,40 @@ import {
   setSessionCookie,
 } from '../auth/cookies.js';
 import { ApiError } from '../lib/errors.js';
-import { unauthorized } from '../lib/errors.js';
+import { badRequest, unauthorized } from '../lib/errors.js';
 import { toIsoRequired } from '../lib/time.js';
 import { fschema, joinCodeParamsSchema } from './helpers.js';
 
 interface JoinCodeParams {
   joinCode: string;
+}
+
+/**
+ * Fastify 默认会把字符串形式的标量强制转换成 schema 类型（coerceTypes），
+ * 这会让 `"true"` 被当作合法布尔值、掩盖客户端类型错误。房间设置属于
+ * 房间级持久配置，宁可拒绝隐式转换：在校验前按原始 JSON 类型严格检查。
+ */
+function assertStrictRoomSettingsTypes(settings: unknown): void {
+  if (
+    settings === null ||
+    typeof settings !== 'object' ||
+    Array.isArray(settings)
+  ) {
+    return;
+  }
+  const record = settings as Record<string, unknown>;
+  if (
+    'answerDurationSeconds' in record &&
+    typeof record.answerDurationSeconds !== 'number'
+  ) {
+    throw badRequest('answerDurationSeconds 必须是数字。');
+  }
+  if (
+    'enableCitySearch' in record &&
+    typeof record.enableCitySearch !== 'boolean'
+  ) {
+    throw badRequest('enableCitySearch 必须是布尔值。');
+  }
 }
 
 /**
@@ -82,9 +110,15 @@ export async function registerRoomRoutes(
     },
   );
 
-  app.post(
+  app.post<{ Body: CreateRoomRequest }>(
     '/api/rooms',
-    { schema: { body: fschema(CreateRoomRequestSchema) } },
+    {
+      preValidation: async (request) => {
+        const body = request.body as CreateRoomRequest | undefined;
+        assertStrictRoomSettingsTypes(body?.settings);
+      },
+      schema: { body: fschema(CreateRoomRequestSchema) },
+    },
     async (
       request: FastifyRequest<{ Body: CreateRoomRequest }>,
       reply,
@@ -208,9 +242,12 @@ export async function registerRoomRoutes(
     },
   );
 
-  app.patch(
+  app.patch<{ Params: JoinCodeParams; Body: UpdateRoomSettingsRequest }>(
     '/api/rooms/:joinCode/settings',
     {
+      preValidation: async (request) => {
+        assertStrictRoomSettingsTypes(request.body);
+      },
       schema: {
         params: joinCodeParamsSchema,
         body: fschema(UpdateRoomSettingsRequestSchema),

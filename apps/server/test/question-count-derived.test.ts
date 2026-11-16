@@ -49,7 +49,10 @@ describe('题数由有序选题列表派生', () => {
   it('新房间没有默认题数，设置里也不再包含 questionCount', async () => {
     const host = new TestClient(test.app);
     const created = await createRoom(host);
-    expect(created.room.settings).toEqual({ answerDurationSeconds: 60 });
+    expect(created.room.settings).toEqual({
+      answerDurationSeconds: 60,
+      enableCitySearch: false,
+    });
     expect(created.room.questionCount).toBe(0);
     expect(created.room.questionIds).toEqual([]);
     expect(created.room).not.toHaveProperty('settings.questionCount');
@@ -96,7 +99,10 @@ describe('题数由有序选题列表派生', () => {
 
     const session = await createSession(host, code);
     expect(session.questionCount).toBe(1);
-    expect(session.settings).toEqual({ answerDurationSeconds: 60 });
+    expect(session.settings).toEqual({
+      answerDurationSeconds: 60,
+      enableCitySearch: false,
+    });
     const started = await startSession(
       host,
       code,
@@ -228,7 +234,10 @@ describe('题数由有序选题列表派生', () => {
       `/api/rooms/${fixture.joinCode}/session`,
     );
     expect(synced.data.questionCount).toBe(3);
-    expect(synced.data.settings).toEqual({ answerDurationSeconds: 30 });
+    expect(synced.data.settings).toEqual({
+      answerDurationSeconds: 30,
+      enableCitySearch: false,
+    });
 
     const started = await startSession(
       fixture.host,
@@ -385,13 +394,19 @@ describe('题数由有序选题列表派生', () => {
       `/api/rooms/${code}/admin`,
     );
     expect(adminBefore.status).toBe(200);
-    expect(adminBefore.data.settings).toEqual({ answerDurationSeconds: 10 });
+    expect(adminBefore.data.settings).toEqual({
+      answerDurationSeconds: 10,
+      enableCitySearch: false,
+    });
     expect(adminBefore.data.questionCount).toBe(2);
     const sessionBefore = await fixture.host.request<SessionAdminView>(
       'GET',
       `/api/rooms/${code}/session`,
     );
-    expect(sessionBefore.data.settings).toEqual({ answerDurationSeconds: 10 });
+    expect(sessionBefore.data.settings).toEqual({
+      answerDurationSeconds: 10,
+      enableCitySearch: false,
+    });
     expect(sessionBefore.data.questionCount).toBe(2);
 
     // 历史摘要、逐题内容与已结算成绩保持原样。
@@ -451,7 +466,10 @@ describe('题数由有序选题列表派生', () => {
 
     const session = await createSession(host, code);
     expect(session.questionCount).toBe(1);
-    expect(session.settings).toEqual({ answerDurationSeconds: 20 });
+    expect(session.settings).toEqual({
+      answerDurationSeconds: 20,
+      enableCitySearch: false,
+    });
     const started = await startSession(
       host,
       code,

@@ -116,6 +116,7 @@ function toUiSettings(
 ): RoomSettings {
   return {
     answerSeconds: settings.answerDurationSeconds,
+    enableCitySearch: settings.enableCitySearch,
     questionIds: [...questionIds],
   };
 }
@@ -149,6 +150,7 @@ function toUiSession(
     totalQuestions: session.questionCount,
     version: session.phaseVersion,
     answerSeconds: session.settings.answerDurationSeconds,
+    enableCitySearch: session.settings.enableCitySearch,
     startedAt: session.startedAt,
     finishedAt: session.endedAt,
     deadlineAt: session.deadlineAt,
@@ -548,6 +550,7 @@ export const httpApi: TerraLensApi = {
   async updateSettings(code, settings) {
     const body: UpdateRoomSettingsRequest = {
       answerDurationSeconds: settings.answerSeconds,
+      enableCitySearch: settings.enableCitySearch,
     };
     const response = await request<RoomAdminView>(paths.roomSettings(code), {
       method: "PATCH",

@@ -33,7 +33,7 @@ describe('identity, admin sessions and permissions', () => {
     const data = response.data as {
       room: {
         joinCode: string;
-        settings: { answerDurationSeconds: number };
+        settings: { answerDurationSeconds: number; enableCitySearch: boolean };
       };
       managementKey: string;
       adminSessionExpiresAt: string;
@@ -41,6 +41,7 @@ describe('identity, admin sessions and permissions', () => {
     expect(data.room.joinCode).toMatch(/^[0-9]{6}$/);
     expect(data.room.settings).toEqual({
       answerDurationSeconds: 60,
+      enableCitySearch: false,
     });
     expect(data.managementKey.length).toBeGreaterThanOrEqual(20);
     expect(host.cookie('tl_admin')).toBeTruthy();

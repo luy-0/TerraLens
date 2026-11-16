@@ -249,7 +249,7 @@ export async function createPlayerClient(
 
 export async function createRoom(
   host: TestClient,
-  settings?: { answerDurationSeconds?: number },
+  settings?: { answerDurationSeconds?: number; enableCitySearch?: boolean },
 ): Promise<CreateRoomResponse> {
   const response = await host.request<CreateRoomResponse>('POST', '/api/rooms', {
     json: settings ? { settings } : {},

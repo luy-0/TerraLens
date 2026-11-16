@@ -3,11 +3,17 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
 import type { MapMouseEvent } from "maplibre-gl";
 import { AlertTriangle, Check } from "lucide-react";
 
+import { CitySearchControl } from "@/components/map/city-search-control";
+import {
+  CitySearchFlyTo,
+  type CitySearchFlyTarget,
+} from "@/components/map/city-search-fly-to";
 import {
   Map,
   MapControls,
@@ -16,6 +22,10 @@ import {
   useMap,
 } from "@/components/ui/map";
 import { localMapStyles } from "@/lib/map-styles";
+import {
+  citySearchPlaces as defaultCitySearchPlaces,
+} from "@/lib/city-search-data";
+import type { CitySearchPlace } from "@/lib/city-search";
 import { formatCoordinates } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Coordinates } from "@/lib/api/types";
@@ -39,6 +49,10 @@ type LocationPickerProps = {
   className?: string;
   initialZoom?: number;
   hint?: string;
+  /** 仅开启且处于允许作答状态时由父组件传入 true。 */
+  citySearchEnabled?: boolean;
+  /** 测试 / 嵌入时可注入清单；默认使用构建期打包的本地城市清单。 */
+  citySearchPlaces?: readonly CitySearchPlace[];
 };
 
 const CHINA_CENTER: [number, number] = [104.6, 35.4];
@@ -172,7 +186,12 @@ export function LocationPicker({
   className,
   initialZoom = 4,
   hint,
+  citySearchEnabled = false,
+  citySearchPlaces = defaultCitySearchPlaces,
 }: LocationPickerProps) {
+  const [citySearchTarget, setCitySearchTarget] =
+    useState<CitySearchFlyTarget | null>(null);
+
   const points = useMemo(() => {
     if (markers.length > 0) return markers;
     if (!value) return [];
@@ -207,6 +226,8 @@ export function LocationPicker({
             onPick={(coordinates) => onChange?.(coordinates)}
           />
           <MapFocus focus={focus} />
+          {/* 城市搜索只移动视野；绝不经过 onChange / marker / 提交。 */}
+          <CitySearchFlyTo target={citySearchTarget} />
           {fitMarkers && <FitMapMarkers markers={points} />}
 
           {points.map((point, index) => (
@@ -255,6 +276,27 @@ export function LocationPicker({
           />
         </Map>
       </MapErrorBoundary>
+
+      {/*
+        城市搜索叠层是独立的绝对定位兄弟层：不嵌进任何工具栏，因此在普通
+        地图与页面内全屏下都随容器显示，也不依赖其他叠层的实现。
+      */}
+      {citySearchEnabled && !disabled && (
+        <div className="absolute top-2.5 right-2.5 z-10">
+          <CitySearchControl
+            places={citySearchPlaces}
+            onSelect={(place) =>
+              setCitySearchTarget((current) => ({
+                id: place.id,
+                lon: place.lon,
+                lat: place.lat,
+                zoom: 9.6,
+                nonce: (current?.nonce ?? 0) + 1,
+              }))
+            }
+          />
+        </div>
+      )}
 
       {hint && (
         <div className="pointer-events-none absolute top-2.5 left-2.5 max-w-[calc(100%-1.25rem)] rounded-md border border-border/70 bg-background/90 px-2.5 py-1.5 text-[11px] leading-relaxed shadow-sm backdrop-blur">

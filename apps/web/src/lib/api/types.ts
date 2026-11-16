@@ -69,6 +69,8 @@ export interface Question {
 
 export interface RoomSettings {
   answerSeconds: number;
+  /** 是否允许玩家答题时使用城市搜索移动视野；不改变选点 / 提交。 */
+  enableCitySearch: boolean;
   /**
    * 有序选题列表。长度即赛次题数；服务端同样以该列表为准，
    * 不再有独立的“计划题数”设置。
@@ -84,6 +86,8 @@ export interface SessionInfo {
   totalQuestions: number;
   version: number;
   answerSeconds: number;
+  /** 当前赛次下发的城市搜索开关；与房间设置按等待同步规则保持一致。 */
+  enableCitySearch: boolean;
   startedAt: string | null;
   finishedAt: string | null;
   deadlineAt: string | null;

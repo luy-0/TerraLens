@@ -215,12 +215,17 @@ export class RoomService {
     base: RoomSettings,
     patch: UpdateRoomSettingsRequest,
   ): RoomSettings {
-    if (patch.answerDurationSeconds === undefined) {
-      throw badRequest('至少需要提供作答时长设置字段。');
+    if (
+      patch.answerDurationSeconds === undefined &&
+      patch.enableCitySearch === undefined
+    ) {
+      throw badRequest('至少需要提供一项房间设置字段。');
     }
+    const normalized = normalizeRoomSettings(base);
     const merged: RoomSettings = {
       answerDurationSeconds:
-        patch.answerDurationSeconds ?? normalizeRoomSettings(base).answerDurationSeconds,
+        patch.answerDurationSeconds ?? normalized.answerDurationSeconds,
+      enableCitySearch: patch.enableCitySearch ?? normalized.enableCitySearch,
     };
     validateSettings(merged);
     return merged;
@@ -230,7 +235,9 @@ export class RoomService {
     room: RoomRow;
     managementKey: string;
   } {
-    const hasPatch = patch.answerDurationSeconds !== undefined;
+    const hasPatch =
+      patch.answerDurationSeconds !== undefined ||
+      patch.enableCitySearch !== undefined;
     const settings = hasPatch
       ? this.mergeSettings(DEFAULT_ROOM_SETTINGS, patch)
       : { ...DEFAULT_ROOM_SETTINGS };
@@ -383,8 +390,9 @@ export class RoomService {
 }
 
 /**
- * 房间设置只保留作答时长。旧数据库的 settings JSON 可能带有 questionCount
- * 等已废弃字段：读取时丢弃它们，保证响应符合当前契约且历史数据可用。
+ * 房间设置只保留作答时长与城市搜索开关。旧数据库的 settings JSON 可能带有
+ * questionCount 等已废弃字段或缺少 enableCitySearch：读取时丢弃未知字段、
+ * 缺失的城市搜索开关规范化为 false，保证响应符合当前契约且历史数据可用。
  */
 export function normalizeRoomSettings(raw: unknown): RoomSettings {
   const source = (raw ?? {}) as Partial<Record<string, unknown>>;
@@ -397,6 +405,8 @@ export function normalizeRoomSettings(raw: unknown): RoomSettings {
       duration <= MAX_ANSWER_DURATION_SECONDS
         ? duration
         : DEFAULT_ANSWER_DURATION_SECONDS,
+    // 只有显式 true 才开启；缺失、旧数据或非法类型一律按 false 处理。
+    enableCitySearch: source.enableCitySearch === true,
   };
 }
 
@@ -409,5 +419,8 @@ export function validateSettings(settings: RoomSettings): void {
     throw badRequest(
       `作答时长必须是 ${MIN_ANSWER_DURATION_SECONDS}–${MAX_ANSWER_DURATION_SECONDS} 秒之间的整数。`,
     );
+  }
+  if (typeof settings.enableCitySearch !== 'boolean') {
+    throw badRequest('城市搜索开关必须是布尔值。');
   }
 }

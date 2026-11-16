@@ -1,0 +1,120 @@
+// @vitest-environment jsdom
+/**
+ * 房间设置卡的开关行为：未锁定时可切换并随保存请求传出；锁定后只读。
+ * 断言真实 DOM 状态与 onSave 参数，不用空跑或只快照。
+ */
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { RoomSettings } from "@/lib/api/types";
+
+import { RoomSettingsCard } from "./room-settings-card";
+
+const BASE: RoomSettings = {
+  answerSeconds: 60,
+  enableCitySearch: false,
+  questionIds: [],
+};
+
+function renderCard(overrides: {
+  settings?: RoomSettings;
+  locked?: boolean;
+  onSave?: (settings: RoomSettings) => void;
+}) {
+  const onSave = overrides.onSave ?? vi.fn();
+  const result = render(
+    <RoomSettingsCard
+      settings={overrides.settings ?? BASE}
+      locked={overrides.locked ?? false}
+      saving={false}
+      readyCount={0}
+      onSave={onSave}
+    />,
+  );
+  return { ...result, onSave };
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("RoomSettingsCard 城市搜索开关", () => {
+  it("默认关闭，切换后保存请求带 enableCitySearch=true 且保留作答时长", () => {
+    const onSave = vi.fn();
+    renderCard({ onSave });
+
+    const toggle = screen.getByRole("switch", { name: /城市搜索/ });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+
+    const save = screen.getByRole("button", { name: /保存设置/ });
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(save);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({
+      answerSeconds: 60,
+      enableCitySearch: true,
+      questionIds: [],
+    });
+  });
+
+  it("已开启时保存关闭状态", () => {
+    const onSave = vi.fn();
+    renderCard({
+      onSave,
+      settings: { ...BASE, answerSeconds: 90, enableCitySearch: true },
+    });
+
+    const toggle = screen.getByRole("switch", { name: /城市搜索/ });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole("button", { name: /保存设置/ }));
+
+    expect(onSave).toHaveBeenCalledWith({
+      answerSeconds: 90,
+      enableCitySearch: false,
+      questionIds: [],
+    });
+  });
+
+  it("锁定 / 进行中时不提供保存且开关不可改", () => {
+    const onSave = vi.fn();
+    renderCard({ onSave, locked: true });
+
+    const toggle = screen.getByRole("switch", { name: /城市搜索/ });
+    expect((toggle as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(screen.queryByRole("button", { name: /保存设置/ })).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("外部设置同步后开关跟随服务端值", () => {
+    const { rerender, onSave } = renderCard({});
+    expect(
+      screen.getByRole("switch", { name: /城市搜索/ }).getAttribute("aria-checked"),
+    ).toBe("false");
+
+    rerender(
+      <RoomSettingsCard
+        settings={{ ...BASE, enableCitySearch: true }}
+        locked={false}
+        saving={false}
+        readyCount={0}
+        onSave={onSave}
+      />,
+    );
+    expect(
+      screen.getByRole("switch", { name: /城市搜索/ }).getAttribute("aria-checked"),
+    ).toBe("true");
+    // 服务端值同步后不应被误判为未保存。
+    expect(
+      (screen.getByRole("button", { name: /设置已保存/ }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
+});

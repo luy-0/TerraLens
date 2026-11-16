@@ -42,7 +42,7 @@ function playerView(serverTime: string, version = 1): PlayerLiveView {
       currentIndex: 0,
       lastSettledIndex: -1,
       isLastQuestion: true,
-      settings: { answerDurationSeconds: 60 },
+      settings: { answerDurationSeconds: 60, enableCitySearch: false },
       players: [],
       playerCount: 0,
       submissionCount: 0,
