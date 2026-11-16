@@ -519,3 +519,12 @@
 - **未做实体手机验收**：4G / 弱网下的 6 秒超时体验、公共 Photon 限流或不可用时的提示、面板在全屏地图中的层级属现场复核。
 - Photon 是公共服务，**不保证请求量、可用性或结果准确性**；精确搜索名称只是视野辅助选项，不承诺是准确答案。
 - 未修改 `pre-test-mapcn`、未启动 / 重启 MapTiler、未新增服务器代理或外部服务；未做业务写入验收（未建房 / 未改设置 / 未提交答案）。
+
+### 20.5 本轮部署（2026-11-16 23:36，实际运行）
+
+- 提交 `e82df96`；release `data/releases/20261116-233622`；部署前 PID 13468 → 新 PID **19844**（父 1），日志 `data/deploy-logs/server-20261116-233622.log` 无 warn / error。部署记录见 `docs/deployment-2026-11-16-precise-search.md`。
+- 服务配置与网络沿用：`HOST=0.0.0.0 PORT=3000`、LAN `<LAN_IP>:3000`、Tailscale `<TAILSCALE_IP>:3000`；`DATABASE_PATH` / `STORAGE_DIR` 未变，DB mtime 仍为部署前 23:13:16，uploads 未改动。
+- `maps/` 三个文件 sha256 与已上线 `20261116-231150` 完全一致（dark `9761dcb1…`、light `4c699d32…`、provinces `99adfede…`），市界 / 城市名样式未回滚。
+- 只读检查：`/api/health` 回环 / LAN / Tailscale 均 200；`/` 三地址 200 且引用 `/assets/index-BBBc4n_d.js` + `/assets/index-yke31ntE.css`；线上 JS / CSS sha256 与 release 逐字节一致（`a14b7ff7…` / `09a33a0c…`）；bundle 命中 `enablePreciseSearch` / `photon.komoot.io` / `允许精确搜索` / `允许城市搜索` / `查看大图` / `退出地图全屏`；`/admin` 404。
+- 新后端代码探针（无写入）：`PATCH /api/rooms/000000/settings` + `{"enablePreciseSearch":"true"}` → 400 `validation_error`；合法 `{"enablePreciseSearch":true}` 对不存在房间 → 404 `room_not_found`。
+- 未做业务写入验收、未跑浏览器 E2E、未做真机 / 弱网 / Photon 限流验收；未启动或重启 MapTiler。回滚到 `20261116-231150/{web,maps}` 并精确重启 PID 19844 即可。
