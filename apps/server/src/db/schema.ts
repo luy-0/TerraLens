@@ -53,6 +53,7 @@ export const rooms = sqliteTable(
   },
   (table) => [
     check('rooms_join_code_check', sql`length(${table.joinCode}) = 6`),
+    uniqueIndex('rooms_management_key_hash_unique').on(table.managementKeyHash),
   ],
 );
 

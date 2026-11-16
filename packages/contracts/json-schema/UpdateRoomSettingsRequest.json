@@ -2,14 +2,9 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "UpdateRoomSettingsRequest",
   "additionalProperties": false,
-  "description": "至少应提供一个字段；未提供字段保持原值。",
+  "description": "房间设置只包含作答时长；题数由有序选题列表派生。至少应提供一个字段，未提供字段保持原值。",
   "type": "object",
   "properties": {
-    "questionCount": {
-      "minimum": 1,
-      "maximum": 100,
-      "type": "integer"
-    },
     "answerDurationSeconds": {
       "minimum": 10,
       "maximum": 1800,

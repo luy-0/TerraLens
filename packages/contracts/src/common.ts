@@ -46,21 +46,18 @@ export const PlayerSummarySchema = Type.Object(
 
 export const RoomSettingsSchema = Type.Object(
   {
-    questionCount: Type.Integer({
-      minimum: 1,
-      maximum: 100,
-      description: '计划题数；开始赛次时必须与房间有序题目数一致。',
-    }),
     answerDurationSeconds: Type.Integer({
       minimum: 10,
       maximum: 1800,
-      description: '每题作答时长（秒）。',
+      description:
+        '每题作答时长（秒）。题数不是设置字段，而是由有序选题列表长度派生。',
     }),
   },
   {
     $id: 'RoomSettings',
     additionalProperties: false,
-    description: '房间 / 赛次设置。进行中的赛次会锁定设置。',
+    description:
+      '房间 / 赛次设置。进行中的赛次会锁定设置；题数由有序选题列表派生，不保存在设置中。',
   },
 );
 
@@ -105,15 +102,18 @@ export type GamePhase = Static<typeof GamePhaseSchema>;
 export type ScoringVersion = Static<typeof ScoringVersionSchema>;
 export type QuestionMissingField = Static<typeof QuestionMissingFieldSchema>;
 
-export const DEFAULT_QUESTION_COUNT = 10;
-export const MIN_QUESTION_COUNT = 1;
-export const MAX_QUESTION_COUNT = 100;
+/**
+ * 统一揭题延迟（毫秒）。主持人开始 / 下一题后，所有客户端先同步同一段准备倒计时；
+ * `questionStartedAt` 是真实揭题时刻（动作时间 + 该延迟），`deadlineAt` = 揭题时刻 + 作答时长。
+ * 服务端以绝对时间校验：早于揭题时刻拒绝提交与手动结束，客户端据此隐藏图片 / 题干 / 地图操作。
+ */
+export const QUESTION_REVEAL_DELAY_MS = 5000;
+
 export const DEFAULT_ANSWER_DURATION_SECONDS = 60;
 export const MIN_ANSWER_DURATION_SECONDS = 10;
 export const MAX_ANSWER_DURATION_SECONDS = 1800;
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
-  questionCount: DEFAULT_QUESTION_COUNT,
   answerDurationSeconds: DEFAULT_ANSWER_DURATION_SECONDS,
 };
 

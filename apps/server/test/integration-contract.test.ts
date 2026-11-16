@@ -35,7 +35,6 @@ describe('ADR integration at HTTP boundary', () => {
   it('keeps public description separate from host notes and restores only my submission', async () => {
     const host = new TestClient(test.app);
     const room = await createRoom(host, {
-      questionCount: 1,
       answerDurationSeconds: 10,
     });
     const code = room.room.joinCode;

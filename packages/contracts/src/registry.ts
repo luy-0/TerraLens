@@ -13,6 +13,9 @@ import { ApiErrorCodeSchema, ErrorResponseSchema } from './errors.js';
 import { HealthResponseSchema } from './health.js';
 import { PlayerSessionResponseSchema, UpdatePlayerRequestSchema } from './player.js';
 import {
+  AdminKeyRecoveryNavigationSchema,
+  AdminKeyRecoveryRequestSchema,
+  AdminKeyRecoveryResponseSchema,
   AdminLoginRequestSchema,
   AdminLoginResponseSchema,
   AdminLogoutResponseSchema,
@@ -86,6 +89,9 @@ export const contractSchemas = {
   CreateRoomResponse: CreateRoomResponseSchema,
   AdminLoginRequest: AdminLoginRequestSchema,
   AdminLoginResponse: AdminLoginResponseSchema,
+  AdminKeyRecoveryRequest: AdminKeyRecoveryRequestSchema,
+  AdminKeyRecoveryNavigation: AdminKeyRecoveryNavigationSchema,
+  AdminKeyRecoveryResponse: AdminKeyRecoveryResponseSchema,
   CopyRoomResponse: CopyRoomResponseSchema,
   AdminLogoutResponse: AdminLogoutResponseSchema,
   QuestionAdmin: QuestionAdminSchema,

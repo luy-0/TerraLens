@@ -33,14 +33,13 @@ describe('identity, admin sessions and permissions', () => {
     const data = response.data as {
       room: {
         joinCode: string;
-        settings: { questionCount: number; answerDurationSeconds: number };
+        settings: { answerDurationSeconds: number };
       };
       managementKey: string;
       adminSessionExpiresAt: string;
     };
     expect(data.room.joinCode).toMatch(/^[0-9]{6}$/);
     expect(data.room.settings).toEqual({
-      questionCount: 10,
       answerDurationSeconds: 60,
     });
     expect(data.managementKey.length).toBeGreaterThanOrEqual(20);

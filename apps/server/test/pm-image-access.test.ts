@@ -95,7 +95,6 @@ describe('图片访问授权（HTTP + 真实图片）', () => {
   it('房主可读本房间准备图；无关房主、未加入玩家、等待阶段玩家不可读', async () => {
     const hostA = new TestClient(test.app);
     const roomA = await createRoom(hostA, {
-      questionCount: 1,
       answerDurationSeconds: 10,
     });
     const codeA = roomA.room.joinCode;
@@ -113,7 +112,6 @@ describe('图片访问授权（HTTP + 真实图片）', () => {
     // 反例：另一个有效房间的管理员不能跨房间读。
     const hostB = new TestClient(test.app);
     const roomB = await createRoom(hostB, {
-      questionCount: 1,
       answerDurationSeconds: 10,
     });
     const roomBQuestion = await addReadyQuestion(hostB, roomB.room.joinCode, 0, {
@@ -157,7 +155,6 @@ describe('图片访问授权（HTTP + 真实图片）', () => {
   it('答题阶段只读当前与已公开图，不能读下一题/未来题图片', async () => {
     const host = new TestClient(test.app);
     const room = await createRoom(host, {
-      questionCount: 3,
       answerDurationSeconds: 10,
     });
     const code = room.room.joinCode;
@@ -267,7 +264,6 @@ describe('图片访问授权（HTTP + 真实图片）', () => {
   it('已结束历史赛次图片对已加入玩家可读；后续赛次未加入玩家不可读', async () => {
     const host = new TestClient(test.app);
     const room = await createRoom(host, {
-      questionCount: 2,
       answerDurationSeconds: 10,
     });
     const code = room.room.joinCode;
@@ -320,12 +316,6 @@ describe('图片访问授权（HTTP + 真实图片）', () => {
     // 新建后续赛次 S2，使用完全不同的 Q3；S1 玩家不加入 S2。
     const q3 = await addReadyQuestion(host, code, 2, { r: 20, g: 150, b: 20 });
     await setQuestionOrder(host, code, [q3.question.id]);
-    const settings = await host.request(
-      'PATCH',
-      `/api/rooms/${code}/settings`,
-      { json: { questionCount: 1 } },
-    );
-    expect(settings.status).toBe(200);
     const session2 = await createSession(host, code);
     const started2 = await startSession(
       host,
@@ -354,7 +344,6 @@ describe('图片访问授权（HTTP + 真实图片）', () => {
   it('复制房间共享 asset 仍可由对应房主读取；无关房主不可读', async () => {
     const sourceHost = new TestClient(test.app);
     const source = await createRoom(sourceHost, {
-      questionCount: 1,
       answerDurationSeconds: 10,
     });
     const sourceCode = source.room.joinCode;
@@ -406,7 +395,6 @@ describe('图片访问授权（HTTP + 真实图片）', () => {
     // 无关房间的有效管理员不能读该共享 asset。
     const unrelated = new TestClient(test.app);
     const unrelatedRoom = await createRoom(unrelated, {
-      questionCount: 1,
       answerDurationSeconds: 10,
     });
     const unrelatedQuestion = await addReadyQuestion(

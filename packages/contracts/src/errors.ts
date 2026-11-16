@@ -28,6 +28,7 @@ export const ApiErrorCodeSchema = Type.Union(
     Type.Literal('question_in_use'),
     Type.Literal('question_not_owned'),
     Type.Literal('question_mismatch'),
+    Type.Literal('question_not_started'),
     Type.Literal('no_questions'),
     Type.Literal('question_count_mismatch'),
     Type.Literal('questions_not_ready'),

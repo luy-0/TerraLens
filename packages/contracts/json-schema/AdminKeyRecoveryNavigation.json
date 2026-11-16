@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "AdminKeyRecoveryNavigation",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "joinCode",
+    "managePath"
+  ],
+  "properties": {
+    "joinCode": {
+      "$id": "JoinCode",
+      "pattern": "^[0-9]{6}$",
+      "description": "六位数字房间号，保留前导零。",
+      "examples": [
+        "042731"
+      ],
+      "type": "string"
+    },
+    "managePath": {
+      "pattern": "^/manage/[0-9]{6}$",
+      "description": "恢复成功后前端应导航到的管理页面路径。",
+      "type": "string"
+    }
+  }
+}

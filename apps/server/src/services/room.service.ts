@@ -1,10 +1,9 @@
 import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import {
+  DEFAULT_ANSWER_DURATION_SECONDS,
   DEFAULT_ROOM_SETTINGS,
   MAX_ANSWER_DURATION_SECONDS,
-  MAX_QUESTION_COUNT,
   MIN_ANSWER_DURATION_SECONDS,
-  MIN_QUESTION_COUNT,
   type PublicRoomInfo,
   type RoomAdminView,
   type RoomSettings,
@@ -32,6 +31,19 @@ export class RoomService {
     private readonly clock: Clock,
     private readonly _config: AppConfig,
   ) {}
+
+  /**
+   * 按管理 Key 明文摘要查找所属房间。Key 只用于计算摘要，不写入数据库、响应或日志。
+   */
+  findByManagementKey(managementKey: string): RoomRow | null {
+    return (
+      this.db
+        .select()
+        .from(rooms)
+        .where(eq(rooms.managementKeyHash, hashSecret(managementKey)))
+        .get() ?? null
+    );
+  }
 
   getByJoinCode(joinCode: string): RoomRow {
     const room = this.db
@@ -75,7 +87,7 @@ export class RoomService {
     ).length;
     return {
       joinCode: room.joinCode,
-      settings: room.settingsJson,
+      settings: normalizeRoomSettings(room.settingsJson),
       questionIds: room.questionIdsJson,
       questionCount: room.questionIdsJson.length,
       readyQuestionCount,
@@ -141,13 +153,12 @@ export class RoomService {
     base: RoomSettings,
     patch: UpdateRoomSettingsRequest,
   ): RoomSettings {
-    if (patch.questionCount === undefined && patch.answerDurationSeconds === undefined) {
-      throw badRequest('至少需要提供一个设置字段。');
+    if (patch.answerDurationSeconds === undefined) {
+      throw badRequest('至少需要提供作答时长设置字段。');
     }
     const merged: RoomSettings = {
-      questionCount: patch.questionCount ?? base.questionCount,
       answerDurationSeconds:
-        patch.answerDurationSeconds ?? base.answerDurationSeconds,
+        patch.answerDurationSeconds ?? normalizeRoomSettings(base).answerDurationSeconds,
     };
     validateSettings(merged);
     return merged;
@@ -157,8 +168,7 @@ export class RoomService {
     room: RoomRow;
     managementKey: string;
   } {
-    const hasPatch =
-      patch.questionCount !== undefined || patch.answerDurationSeconds !== undefined;
+    const hasPatch = patch.answerDurationSeconds !== undefined;
     const settings = hasPatch
       ? this.mergeSettings(DEFAULT_ROOM_SETTINGS, patch)
       : { ...DEFAULT_ROOM_SETTINGS };
@@ -191,7 +201,7 @@ export class RoomService {
     patch: UpdateRoomSettingsRequest,
   ): RoomRow {
     this.assertRoomEditable(room.id);
-    const settings = this.mergeSettings(room.settingsJson, patch);
+    const settings = this.mergeSettings(normalizeRoomSettings(room.settingsJson), patch);
     return this.db.transaction((tx) => {
       tx.update(rooms)
         .set({ settingsJson: settings, updatedAt: this.clock.now() })
@@ -207,9 +217,6 @@ export class RoomService {
     this.assertRoomEditable(room.id);
     if (new Set(questionIds).size !== questionIds.length) {
       throw badRequest('题目顺序中不能出现重复题目。');
-    }
-    if (questionIds.length > MAX_QUESTION_COUNT) {
-      throw badRequest(`最多可选择 ${MAX_QUESTION_COUNT} 道题目。`);
     }
     if (questionIds.length > 0) {
       const owned = this.db
@@ -257,7 +264,7 @@ export class RoomService {
           id: roomId,
           joinCode,
           managementKeyHash,
-          settingsJson: { ...source.settingsJson },
+          settingsJson: normalizeRoomSettings(source.settingsJson),
           questionIdsJson: [],
           createdAt: now,
           updatedAt: now,
@@ -313,16 +320,25 @@ export class RoomService {
   }
 }
 
+/**
+ * 房间设置只保留作答时长。旧数据库的 settings JSON 可能带有 questionCount
+ * 等已废弃字段：读取时丢弃它们，保证响应符合当前契约且历史数据可用。
+ */
+export function normalizeRoomSettings(raw: unknown): RoomSettings {
+  const source = (raw ?? {}) as Partial<Record<string, unknown>>;
+  const duration = source.answerDurationSeconds;
+  return {
+    answerDurationSeconds:
+      typeof duration === 'number' &&
+      Number.isInteger(duration) &&
+      duration >= MIN_ANSWER_DURATION_SECONDS &&
+      duration <= MAX_ANSWER_DURATION_SECONDS
+        ? duration
+        : DEFAULT_ANSWER_DURATION_SECONDS,
+  };
+}
+
 export function validateSettings(settings: RoomSettings): void {
-  if (
-    !Number.isInteger(settings.questionCount) ||
-    settings.questionCount < MIN_QUESTION_COUNT ||
-    settings.questionCount > MAX_QUESTION_COUNT
-  ) {
-    throw badRequest(
-      `计划题数必须是 ${MIN_QUESTION_COUNT}–${MAX_QUESTION_COUNT} 之间的整数。`,
-    );
-  }
   if (
     !Number.isInteger(settings.answerDurationSeconds) ||
     settings.answerDurationSeconds < MIN_ANSWER_DURATION_SECONDS ||

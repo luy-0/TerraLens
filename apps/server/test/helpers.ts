@@ -33,6 +33,32 @@ export interface TestApp {
   cleanup(): Promise<void>;
 }
 
+type MutableTestClock = Clock & { advance(ms: number): void; set(ms: number): void };
+
+/** inject 测试没有真实网络，helper 需要可控时钟才能模拟统一揭题的准备期。 */
+const clocksByApp = new WeakMap<FastifyInstance, MutableTestClock>();
+
+function clockForApp(app: FastifyInstance): MutableTestClock | undefined {
+  return clocksByApp.get(app);
+}
+
+/**
+ * 统一揭题引入 5 秒准备期（`questionStartedAt` = 动作时间 + 5000ms）。
+ * 大多数流程测试关心的是“揭题后的作答 / 结算”语义，因此 start / next-question
+ * 成功后把可控时钟推进到揭题时刻（只前进、不回拨），模拟准备期已经结束。
+ * 准备期本身的拒绝规则由 `question-reveal.test.ts` 用原始请求单独覆盖。
+ */
+function alignClockToReveal(
+  host: TestClient,
+  view: { questionStartedAt: string | null },
+): void {
+  const clock = clockForApp(host.app);
+  if (!clock || !view.questionStartedAt) return;
+  const revealAt = Date.parse(view.questionStartedAt);
+  if (!Number.isFinite(revealAt)) return;
+  if (clock.now() < revealAt) clock.set(revealAt);
+}
+
 export interface StartAppOptions {
   dir?: string;
   clock?: Clock & { advance(ms: number): void; set(ms: number): void };
@@ -60,6 +86,7 @@ export async function startTestApp(
   runMigrations(db.db);
   const built = await buildApp({ config, db: db.db, clock, logger: false });
   await built.app.ready();
+  clocksByApp.set(built.app, clock);
   if (options.startupRecovery !== false) {
     built.context.services.identity.cleanupExpiredSessions();
     built.context.services.sessions.settleExpiredSessions();
@@ -104,7 +131,7 @@ export class TestClient {
   private readonly cookies = new Map<string, string>();
 
   constructor(
-    private readonly app: FastifyInstance,
+    readonly app: FastifyInstance,
     initialCookies: Record<string, string> = {},
   ) {
     for (const [name, value] of Object.entries(initialCookies)) {
@@ -222,7 +249,7 @@ export async function createPlayerClient(
 
 export async function createRoom(
   host: TestClient,
-  settings?: { questionCount?: number; answerDurationSeconds?: number },
+  settings?: { answerDurationSeconds?: number },
 ): Promise<CreateRoomResponse> {
   const response = await host.request<CreateRoomResponse>('POST', '/api/rooms', {
     json: settings ? { settings } : {},
@@ -377,6 +404,7 @@ export interface GameFixture {
 export async function setupRoom(
   app: FastifyInstance,
   options: {
+    /** 仅用于生成 N 道题目，不再写入房间设置。 */
     questionCount?: number;
     answerDurationSeconds?: number;
     answers?: Coordinates[];
@@ -385,7 +413,6 @@ export async function setupRoom(
   const questionCount = options.questionCount ?? 1;
   const host = new TestClient(app);
   const room = await createRoom(host, {
-    questionCount,
     answerDurationSeconds: options.answerDurationSeconds ?? 10,
   });
   const answers =
@@ -476,6 +503,7 @@ export async function startSession(
       `开始赛次失败: ${response.status} ${JSON.stringify(response.data)}`,
     );
   }
+  alignClockToReveal(host, response.data);
   return response.data;
 }
 
@@ -548,11 +576,13 @@ export async function nextQuestion(
   sessionId: string,
   expectedPhaseVersion: number,
 ) {
-  return host.request<SessionAdminView>(
+  const response = await host.request<SessionAdminView>(
     'POST',
     `/api/rooms/${joinCode}/sessions/${sessionId}/next-question`,
     { json: { expectedPhaseVersion } },
   );
+  if (response.status === 200) alignClockToReveal(host, response.data);
+  return response;
 }
 
 export async function finishSession(

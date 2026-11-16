@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "AdminKeyRecoveryRequest",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "managementKey"
+  ],
+  "properties": {
+    "managementKey": {
+      "minLength": 20,
+      "maxLength": 200,
+      "description": "管理 Key 明文只放在请求体；不得进入 URL、浏览器存储、Cookie 明文或日志。",
+      "type": "string"
+    }
+  }
+}

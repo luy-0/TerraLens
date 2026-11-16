@@ -125,6 +125,10 @@
               "type": "string"
             },
             {
+              "const": "question_not_started",
+              "type": "string"
+            },
+            {
               "const": "no_questions",
               "type": "string"
             },

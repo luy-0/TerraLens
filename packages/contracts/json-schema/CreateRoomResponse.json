@@ -37,23 +37,16 @@
         "settings": {
           "$id": "RoomSettings",
           "additionalProperties": false,
-          "description": "房间 / 赛次设置。进行中的赛次会锁定设置。",
+          "description": "房间 / 赛次设置。进行中的赛次会锁定设置；题数由有序选题列表派生，不保存在设置中。",
           "type": "object",
           "required": [
-            "questionCount",
             "answerDurationSeconds"
           ],
           "properties": {
-            "questionCount": {
-              "minimum": 1,
-              "maximum": 100,
-              "description": "计划题数；开始赛次时必须与房间有序题目数一致。",
-              "type": "integer"
-            },
             "answerDurationSeconds": {
               "minimum": 10,
               "maximum": 1800,
-              "description": "每题作答时长（秒）。",
+              "description": "每题作答时长（秒）。题数不是设置字段，而是由有序选题列表长度派生。",
               "type": "integer"
             }
           }
@@ -68,10 +61,12 @@
         },
         "questionCount": {
           "minimum": 0,
+          "description": "派生值：有序选题列表长度，不是可配置字段。",
           "type": "integer"
         },
         "readyQuestionCount": {
           "minimum": 0,
+          "description": "派生值：有序选题列表中状态为 ready 的题目数量。",
           "type": "integer"
         },
         "activeSessionId": {

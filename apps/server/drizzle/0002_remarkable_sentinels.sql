@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `rooms_management_key_hash_unique` ON `rooms` (`management_key_hash`);

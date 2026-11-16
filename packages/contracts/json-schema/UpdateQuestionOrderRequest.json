@@ -9,9 +9,8 @@
   "properties": {
     "questionIds": {
       "minItems": 0,
-      "maxItems": 100,
       "uniqueItems": true,
-      "description": "必须全部属于该房间、不得重复；位置即出题顺序。",
+      "description": "必须全部属于该房间、不得重复；位置即出题顺序。长度即赛次题数，不设固定上限。",
       "type": "array",
       "items": {
         "minLength": 1,

@@ -4,9 +4,7 @@ import {
   IsoDateTimeSchema,
   JoinCodeSchema,
   MAX_ANSWER_DURATION_SECONDS,
-  MAX_QUESTION_COUNT,
   MIN_ANSWER_DURATION_SECONDS,
-  MIN_QUESTION_COUNT,
   RoomSettingsSchema,
 } from './common.js';
 
@@ -38,8 +36,14 @@ export const RoomAdminViewSchema = Type.Object(
     questionIds: Type.Array(Type.String({ minLength: 1 }), {
       description: '有序选题列表，位置即出题顺序。',
     }),
-    questionCount: Type.Integer({ minimum: 0 }),
-    readyQuestionCount: Type.Integer({ minimum: 0 }),
+    questionCount: Type.Integer({
+      minimum: 0,
+      description: '派生值：有序选题列表长度，不是可配置字段。',
+    }),
+    readyQuestionCount: Type.Integer({
+      minimum: 0,
+      description: '派生值：有序选题列表中状态为 ready 的题目数量。',
+    }),
     activeSessionId: Type.Union([Type.String(), Type.Null()], {
       description: '当前未结束赛次 ID。',
     }),
@@ -52,12 +56,6 @@ export const RoomAdminViewSchema = Type.Object(
 
 export const UpdateRoomSettingsRequestSchema = Type.Object(
   {
-    questionCount: Type.Optional(
-      Type.Integer({
-        minimum: MIN_QUESTION_COUNT,
-        maximum: MAX_QUESTION_COUNT,
-      }),
-    ),
     answerDurationSeconds: Type.Optional(
       Type.Integer({
         minimum: MIN_ANSWER_DURATION_SECONDS,
@@ -68,7 +66,8 @@ export const UpdateRoomSettingsRequestSchema = Type.Object(
   {
     $id: 'UpdateRoomSettingsRequest',
     additionalProperties: false,
-    description: '至少应提供一个字段；未提供字段保持原值。',
+    description:
+      '房间设置只包含作答时长；题数由有序选题列表派生。至少应提供一个字段，未提供字段保持原值。',
   },
 );
 
@@ -76,9 +75,9 @@ export const UpdateQuestionOrderRequestSchema = Type.Object(
   {
     questionIds: Type.Array(Type.String({ minLength: 1 }), {
       minItems: 0,
-      maxItems: MAX_QUESTION_COUNT,
       uniqueItems: true,
-      description: '必须全部属于该房间、不得重复；位置即出题顺序。',
+      description:
+        '必须全部属于该房间、不得重复；位置即出题顺序。长度即赛次题数，不设固定上限。',
     }),
   },
   { $id: 'UpdateQuestionOrderRequest', additionalProperties: false },
@@ -98,7 +97,8 @@ export const CreateRoomRequestSchema = Type.Object(
   {
     $id: 'CreateRoomRequest',
     additionalProperties: false,
-    description: '可选覆盖默认设置；默认 10 题、每题 60 秒。',
+    description:
+      '可选覆盖默认设置；默认每题 60 秒。题数由房主保存的有序选题列表派生，新房间初始为 0 题。',
   },
 );
 
@@ -129,6 +129,38 @@ export const AdminLoginResponseSchema = Type.Object(
   { $id: 'AdminLoginResponse', additionalProperties: false },
 );
 
+export const AdminKeyRecoveryRequestSchema = Type.Object(
+  {
+    managementKey: Type.String({
+      minLength: 20,
+      maxLength: 200,
+      description:
+        '管理 Key 明文只放在请求体；不得进入 URL、浏览器存储、Cookie 明文或日志。',
+    }),
+  },
+  { $id: 'AdminKeyRecoveryRequest', additionalProperties: false },
+);
+
+export const AdminKeyRecoveryNavigationSchema = Type.Object(
+  {
+    joinCode: JoinCodeSchema,
+    managePath: Type.String({
+      pattern: '^/manage/[0-9]{6}$',
+      description: '恢复成功后前端应导航到的管理页面路径。',
+    }),
+  },
+  { $id: 'AdminKeyRecoveryNavigation', additionalProperties: false },
+);
+
+export const AdminKeyRecoveryResponseSchema = Type.Object(
+  {
+    room: RoomAdminViewSchema,
+    adminSessionExpiresAt: IsoDateTimeSchema,
+    navigation: AdminKeyRecoveryNavigationSchema,
+  },
+  { $id: 'AdminKeyRecoveryResponse', additionalProperties: false },
+);
+
 export const CopyRoomResponseSchema = CreateRoomResponseSchema;
 
 export const AdminLogoutResponseSchema = Type.Object(
@@ -146,5 +178,8 @@ export type CreateRoomRequest = Static<typeof CreateRoomRequestSchema>;
 export type CreateRoomResponse = Static<typeof CreateRoomResponseSchema>;
 export type AdminLoginRequest = Static<typeof AdminLoginRequestSchema>;
 export type AdminLoginResponse = Static<typeof AdminLoginResponseSchema>;
+export type AdminKeyRecoveryRequest = Static<typeof AdminKeyRecoveryRequestSchema>;
+export type AdminKeyRecoveryNavigation = Static<typeof AdminKeyRecoveryNavigationSchema>;
+export type AdminKeyRecoveryResponse = Static<typeof AdminKeyRecoveryResponseSchema>;
 export type CopyRoomResponse = Static<typeof CopyRoomResponseSchema>;
 export type AdminLogoutResponse = Static<typeof AdminLogoutResponseSchema>;

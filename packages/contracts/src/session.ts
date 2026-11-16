@@ -17,7 +17,8 @@ export const SessionQuestionPublicSchema = Type.Object(
       description: '当前题目展示图 URL。',
     }),
     description: Type.String({
-      description: '玩家可见的公开说明；答题阶段即可读取，不包含 notes。',
+      description:
+        '玩家可见的公开说明；答题阶段（含揭题前准备期）即可读取，用于提前预加载，不包含 notes。揭题前客户端不得展示。',
     }),
     locationName: Type.Union([Type.String(), Type.Null()], {
       description: '答案揭晓前恒为 null。',
@@ -50,9 +51,13 @@ const sessionBaseProperties = {
   playerCount: Type.Integer({ minimum: 0 }),
   submissionCount: Type.Integer({ minimum: 0 }),
   currentQuestion: Type.Union([SessionQuestionPublicSchema, Type.Null()]),
-  questionStartedAt: Type.Union([IsoDateTimeSchema, Type.Null()]),
+  questionStartedAt: Type.Union([IsoDateTimeSchema, Type.Null()], {
+    description:
+      '统一揭题时刻（绝对时间）。开始 / 下一题动作时写入 = 动作时间 + 5 秒准备期；早于该时刻服务端拒绝提交与手动结束，客户端隐藏图片 / 题干 / 地图操作并显示准备倒计时。仅 answering 阶段非空。',
+  }),
   deadlineAt: Type.Union([IsoDateTimeSchema, Type.Null()], {
-    description: '服务端截止时间；倒计时以此为准。仅 answering 阶段非空。',
+    description:
+      '服务端截止时间 = questionStartedAt + 作答时长；倒计时以此为准（准备期不计入作答时长）。仅 answering 阶段非空。',
   }),
   startedAt: Type.Union([IsoDateTimeSchema, Type.Null()]),
   endedAt: Type.Union([IsoDateTimeSchema, Type.Null()]),

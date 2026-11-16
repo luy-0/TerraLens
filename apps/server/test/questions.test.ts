@@ -189,7 +189,6 @@ describe('question lifecycle, readiness, ordering and locking', () => {
   it('syncs waiting sessions and locks settings, order and used questions while running', async () => {
     const host = new TestClient(test.app);
     const room = await createRoom(host, {
-      questionCount: 1,
       answerDurationSeconds: 10,
     });
     const code = room.room.joinCode;
@@ -216,7 +215,7 @@ describe('question lifecycle, readiness, ordering and locking', () => {
     const settings = await host.request(
       'PATCH',
       `/api/rooms/${code}/settings`,
-      { json: { questionCount: 2 } },
+      { json: { answerDurationSeconds: 15 } },
     );
     expect(settings.status).toBe(200);
     const synced = await host.request<SessionAdminView>(
@@ -224,7 +223,7 @@ describe('question lifecycle, readiness, ordering and locking', () => {
       `/api/rooms/${code}/session`,
     );
     expect(synced.data.questionCount).toBe(2);
-    expect(synced.data.settings.questionCount).toBe(2);
+    expect(synced.data.settings.answerDurationSeconds).toBe(15);
     expect(synced.data.phaseVersion).toBeGreaterThan(0);
 
     const started = await startSession(
@@ -315,7 +314,6 @@ describe('question lifecycle, readiness, ordering and locking', () => {
   it('copies settings, order and current question content without history', async () => {
     const host = new TestClient(test.app);
     const source = await createRoom(host, {
-      questionCount: 2,
       answerDurationSeconds: 30,
     });
     const code = source.room.joinCode;

@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, lte, max } from 'drizzle-orm';
 import {
   HISTORY_CONTENT_NOTICE,
+  QUESTION_REVEAL_DELAY_MS,
   SCORING_VERSION,
   type AnswerResult,
   type HistoryDetailResponse,
@@ -41,7 +42,7 @@ import { newEntityId } from '../lib/ids.js';
 import { toIso, toIsoRequired } from '../lib/time.js';
 import type { RealtimeHub } from './realtime.js';
 import { imageUrl } from './image.service.js';
-import type { RoomService } from './room.service.js';
+import { normalizeRoomSettings, type RoomService } from './room.service.js';
 
 export type SessionViewer =
   | { kind: 'admin' }
@@ -87,7 +88,7 @@ export class SessionService {
         sequence,
         phase: 'waiting',
         questionIdsJson: [...room.questionIdsJson],
-        settingsJson: { ...room.settingsJson },
+        settingsJson: normalizeRoomSettings(room.settingsJson),
         scoringVersion: SCORING_VERSION,
         playerIdsJson: [],
         currentIndex: -1,
@@ -111,15 +112,17 @@ export class SessionService {
   syncWaitingSession(room: RoomRow): void {
     const active = this.roomService.getActiveSession(room.id);
     if (!active || active.phase !== 'waiting') return;
+    const roomSettings = normalizeRoomSettings(room.settingsJson);
     const sameSettings =
-      JSON.stringify(active.settingsJson) === JSON.stringify(room.settingsJson);
+      JSON.stringify(normalizeRoomSettings(active.settingsJson)) ===
+      JSON.stringify(roomSettings);
     const sameOrder =
       active.questionIdsJson.join('\u0000') === room.questionIdsJson.join('\u0000');
     if (sameSettings && sameOrder) return;
     this.db
       .update(gameSessions)
       .set({
-        settingsJson: { ...room.settingsJson },
+        settingsJson: roomSettings,
         questionIdsJson: [...room.questionIdsJson],
         phaseVersion: active.phaseVersion + 1,
         updatedAt: this.clock.now(),
@@ -175,6 +178,7 @@ export class SessionService {
       throw conflict('submission_closed', '本题已结束，不能继续提交或修改答案。');
     }
     const now = this.clock.now();
+    this.assertRevealed(active, now);
     if (active.deadlineAt !== null && now >= active.deadlineAt) {
       this.settleIfExpired(active.id, room);
       throw conflict('submission_closed', '本题已到截止时间，不能继续提交或修改答案。');
@@ -209,6 +213,7 @@ export class SessionService {
         if (!session || session.phase !== 'answering') {
           throw conflict('submission_closed', '本题已结束，不能继续提交或修改答案。');
         }
+        this.assertRevealed(session, this.clock.now());
         if (session.deadlineAt !== null && this.clock.now() >= session.deadlineAt) {
           throw conflict('submission_closed', '本题已到截止时间，不能继续提交或修改答案。');
         }
@@ -313,19 +318,12 @@ export class SessionService {
       const freshRoom = tx.select().from(rooms).where(eq(rooms.id, room.id)).get();
       if (!freshRoom) throw notFound('room_not_found', '房间不存在。');
       const questionIds = [...freshRoom.questionIdsJson];
-      const settings = { ...freshRoom.settingsJson };
+      const settings = normalizeRoomSettings(freshRoom.settingsJson);
       if (questionIds.length === 0) {
         throw conflict('no_questions', '房间没有选题，无法开始赛次。');
       }
       if (new Set(questionIds).size !== questionIds.length) {
         throw conflict('question_count_mismatch', '选题列表包含重复题目，无法开始。');
-      }
-      if (questionIds.length !== settings.questionCount) {
-        throw conflict(
-          'question_count_mismatch',
-          '计划题数与有序题目数不一致，请先调整房间设置或题目顺序。',
-          { questionCount: settings.questionCount, orderedCount: questionIds.length },
-        );
       }
       const rows = tx
         .select()
@@ -373,8 +371,11 @@ export class SessionService {
           currentIndex: 0,
           lastSettledIndex: -1,
           phaseVersion: session.phaseVersion + 1,
-          questionStartedAt: now,
-          deadlineAt: now + settings.answerDurationSeconds * 1000,
+          questionStartedAt: now + QUESTION_REVEAL_DELAY_MS,
+          deadlineAt:
+            now +
+            QUESTION_REVEAL_DELAY_MS +
+            settings.answerDurationSeconds * 1000,
           startedAt: now,
           endedAt: null,
           updatedAt: now,
@@ -401,6 +402,9 @@ export class SessionService {
     this.db.transaction((tx) => {
       const session = this.getSessionForUpdate(tx, room.id, sessionId);
       this.assertPhaseAndVersion(session, 'answering', expectedPhaseVersion);
+      // 准备期（揭题前）不允许手动结束：否则玩家会在同一题上看到
+      // “准备中 → 直接结果”的跳变，且与统一揭题时刻冲突。
+      this.assertRevealed(session, now, '本题尚未揭题，不能提前结束。');
       tx.update(gameSessions)
         .set({
           phase: 'question_result',
@@ -440,8 +444,11 @@ export class SessionService {
           phase: 'answering',
           currentIndex: nextIndex,
           phaseVersion: session.phaseVersion + 1,
-          questionStartedAt: now,
-          deadlineAt: now + session.settingsJson.answerDurationSeconds * 1000,
+          questionStartedAt: now + QUESTION_REVEAL_DELAY_MS,
+          deadlineAt:
+            now +
+            QUESTION_REVEAL_DELAY_MS +
+            normalizeRoomSettings(session.settingsJson).answerDurationSeconds * 1000,
           updatedAt: now,
         })
         .where(eq(gameSessions.id, session.id))
@@ -772,7 +779,7 @@ export class SessionService {
       ...this.baseView(room, session, roster, currentQuestion),
       role: 'admin',
       canStart: session.phase === 'waiting',
-      canEndQuestion: session.phase === 'answering',
+      canEndQuestion: session.phase === 'answering' && !this.isRevealPending(session),
       canNextQuestion: session.phase === 'question_result' && !isLast,
       canFinish: session.phase === 'question_result' && isLast,
     };
@@ -841,7 +848,7 @@ export class SessionService {
       currentIndex: session.currentIndex,
       lastSettledIndex: session.lastSettledIndex,
       isLastQuestion: this.isLastQuestion(session),
-      settings: session.settingsJson,
+      settings: normalizeRoomSettings(session.settingsJson),
       scoringVersion: session.scoringVersion,
       players: roster,
       playerCount: session.playerIdsJson.length,
@@ -933,6 +940,27 @@ export class SessionService {
         expectedPhase: phase,
       });
     }
+  }
+
+  /** 统一揭题时刻未到（准备期）？questionStartedAt 为空（非答题阶段）视为已揭题。 */
+  private isRevealPending(session: GameSessionRow, now = this.clock.now()): boolean {
+    return session.questionStartedAt !== null && now < session.questionStartedAt;
+  }
+
+  /**
+   * 揭题前（准备期）服务端侧拒绝提交与手动结束。
+   * 客户端倒计时只是呈现；是否揭题以服务端绝对时间为准。
+   */
+  private assertRevealed(
+    session: GameSessionRow,
+    now: number,
+    message = '本题尚未揭题，请等待准备倒计时结束。',
+  ): void {
+    if (!this.isRevealPending(session, now)) return;
+    throw conflict('question_not_started', message, {
+      questionStartedAt: toIso(session.questionStartedAt),
+      serverNow: toIsoRequired(now),
+    });
   }
 
   private getSessionOrThrow(roomId: string, sessionId: string): GameSessionRow {

@@ -1,9 +1,12 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
+  AdminKeyRecoveryRequestSchema,
   AdminLoginRequestSchema,
   CreateRoomRequestSchema,
   UpdateQuestionOrderRequestSchema,
   UpdateRoomSettingsRequestSchema,
+  type AdminKeyRecoveryRequest,
+  type AdminKeyRecoveryResponse,
   type AdminLoginRequest,
   type AdminLoginResponse,
   type AdminLogoutResponse,
@@ -17,6 +20,7 @@ import {
   type UpdateRoomSettingsRequest,
 } from '@terralens/contracts';
 import type { AppContext } from '../context.js';
+import type { RoomRow } from '../db/schema.js';
 import {
   ADMIN_COOKIE,
   clearSessionCookie,
@@ -29,6 +33,36 @@ import { fschema, joinCodeParamsSchema } from './helpers.js';
 
 interface JoinCodeParams {
   joinCode: string;
+}
+
+/**
+ * 为已验证的房间签发管理 Cookie。全局 Key 恢复与旧版按房间登录共用，
+ * 确保“同一浏览器先玩后主持时退出当前赛次名单”的行为一致。
+ */
+function openAdminSession(
+  context: AppContext,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  room: RoomRow,
+): { room: RoomAdminView; adminSessionExpiresAt: string } {
+  const { identity, rooms, sessions } = context.services;
+  const player = identity.getPlayer(request);
+  const adminSession = identity.createAdminSession(room.id);
+  setSessionCookie(
+    reply,
+    ADMIN_COOKIE,
+    adminSession.token,
+    adminSession.expiresAt,
+    context.config,
+  );
+  // 房主只主持：同一浏览器先以玩家身份加入时，登录管理后从当前赛次移除。
+  if (player) {
+    sessions.removePlayerFromActiveSession(room, player.player.id);
+  }
+  return {
+    room: rooms.getAdminView(room),
+    adminSessionExpiresAt: toIsoRequired(adminSession.expiresAt),
+  };
 }
 
 export async function registerRoomRoutes(
@@ -74,6 +108,28 @@ export async function registerRoomRoutes(
   );
 
   app.post(
+    '/api/admin/session',
+    { schema: { body: fschema(AdminKeyRecoveryRequestSchema) } },
+    async (
+      request: FastifyRequest<{ Body: AdminKeyRecoveryRequest }>,
+      reply,
+    ): Promise<AdminKeyRecoveryResponse> => {
+      const room = rooms.findByManagementKey(request.body.managementKey);
+      if (!room) {
+        throw unauthorized('invalid_credentials', '管理 Key 不正确。');
+      }
+      const session = openAdminSession(context, request, reply, room);
+      return {
+        ...session,
+        navigation: {
+          joinCode: room.joinCode,
+          managePath: `/manage/${room.joinCode}`,
+        },
+      };
+    },
+  );
+
+  app.post(
     '/api/rooms/:joinCode/admin/session',
     {
       schema: {
@@ -103,23 +159,7 @@ export async function registerRoomRoutes(
       if (!identity.verifyManagementKey(room, request.body.managementKey)) {
         throw unauthorized('invalid_credentials', '房间号或管理 Key 不正确。');
       }
-      const player = identity.getPlayer(request);
-      const adminSession = identity.createAdminSession(room.id);
-      setSessionCookie(
-        reply,
-        ADMIN_COOKIE,
-        adminSession.token,
-        adminSession.expiresAt,
-        context.config,
-      );
-      // 房主只主持：同一浏览器先以玩家身份加入时，登录管理后从当前赛次移除。
-      if (player) {
-        sessions.removePlayerFromActiveSession(room, player.player.id);
-      }
-      return {
-        room: rooms.getAdminView(room),
-        adminSessionExpiresAt: toIsoRequired(adminSession.expiresAt),
-      };
+      return openAdminSession(context, request, reply, room);
     },
   );
 

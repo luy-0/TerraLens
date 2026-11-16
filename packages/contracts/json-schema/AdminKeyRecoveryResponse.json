@@ -1,0 +1,145 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "AdminKeyRecoveryResponse",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "room",
+    "adminSessionExpiresAt",
+    "navigation"
+  ],
+  "properties": {
+    "room": {
+      "$id": "RoomAdminView",
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "joinCode",
+        "settings",
+        "questionIds",
+        "questionCount",
+        "readyQuestionCount",
+        "activeSessionId",
+        "latestSessionId",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "joinCode": {
+          "$id": "JoinCode",
+          "pattern": "^[0-9]{6}$",
+          "description": "六位数字房间号，保留前导零。",
+          "examples": [
+            "042731"
+          ],
+          "type": "string"
+        },
+        "settings": {
+          "$id": "RoomSettings",
+          "additionalProperties": false,
+          "description": "房间 / 赛次设置。进行中的赛次会锁定设置；题数由有序选题列表派生，不保存在设置中。",
+          "type": "object",
+          "required": [
+            "answerDurationSeconds"
+          ],
+          "properties": {
+            "answerDurationSeconds": {
+              "minimum": 10,
+              "maximum": 1800,
+              "description": "每题作答时长（秒）。题数不是设置字段，而是由有序选题列表长度派生。",
+              "type": "integer"
+            }
+          }
+        },
+        "questionIds": {
+          "description": "有序选题列表，位置即出题顺序。",
+          "type": "array",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "questionCount": {
+          "minimum": 0,
+          "description": "派生值：有序选题列表长度，不是可配置字段。",
+          "type": "integer"
+        },
+        "readyQuestionCount": {
+          "minimum": 0,
+          "description": "派生值：有序选题列表中状态为 ready 的题目数量。",
+          "type": "integer"
+        },
+        "activeSessionId": {
+          "description": "当前未结束赛次 ID。",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "latestSessionId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "$id": "IsoDateTime",
+          "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+          "examples": [
+            "2026-11-14T08:00:00.000Z"
+          ],
+          "type": "string"
+        },
+        "updatedAt": {
+          "$id": "IsoDateTime",
+          "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+          "examples": [
+            "2026-11-14T08:00:00.000Z"
+          ],
+          "type": "string"
+        }
+      }
+    },
+    "adminSessionExpiresAt": {
+      "$id": "IsoDateTime",
+      "description": "UTC 时间，ISO 8601 字符串，例如 2026-11-14T08:00:00.000Z",
+      "examples": [
+        "2026-11-14T08:00:00.000Z"
+      ],
+      "type": "string"
+    },
+    "navigation": {
+      "$id": "AdminKeyRecoveryNavigation",
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "joinCode",
+        "managePath"
+      ],
+      "properties": {
+        "joinCode": {
+          "$id": "JoinCode",
+          "pattern": "^[0-9]{6}$",
+          "description": "六位数字房间号，保留前导零。",
+          "examples": [
+            "042731"
+          ],
+          "type": "string"
+        },
+        "managePath": {
+          "pattern": "^/manage/[0-9]{6}$",
+          "description": "恢复成功后前端应导航到的管理页面路径。",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

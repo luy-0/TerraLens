@@ -167,7 +167,7 @@ class Harness {
 
   createRoom(
     specs: QuestionSpec[],
-    settings: { questionCount: number; answerDurationSeconds: number },
+    settings: { answerDurationSeconds: number },
   ): { room: RoomRow; questionRows: QuestionRow[] } {
     const { room: created } = this.roomService.createRoom(settings);
     const questionRows = specs.map((spec) => this.createReadyQuestion(created, spec));
@@ -182,12 +182,39 @@ class Harness {
     const created = this.sessionService.createSession(room);
     for (const player of roster) this.sessionService.join(room, player);
     const waiting = this.sessionService.getLatestAdminView(room);
-    return this.sessionService.start(
+    const started = this.sessionService.start(
       room,
       created.id,
       waiting.phaseVersion,
       null,
     );
+    this.alignClockToReveal(started);
+    return started;
+  }
+
+  /** 下一题同样带 5 秒准备期；测试 helper 推进到揭题时刻，便于继续断言。 */
+  nextQuestion(
+    room: RoomRow,
+    sessionId: string,
+    expectedPhaseVersion: number,
+    idempotencyKey: string | null = null,
+  ) {
+    const next = this.sessionService.nextQuestion(
+      room,
+      sessionId,
+      expectedPhaseVersion,
+      idempotencyKey,
+    );
+    this.alignClockToReveal(next);
+    return next;
+  }
+
+  /** 统一揭题：helper 只前进时钟到绝对揭题时刻，不回拨。 */
+  private alignClockToReveal(view: { questionStartedAt: string | null }): void {
+    if (!view.questionStartedAt) return;
+    const revealAt = Date.parse(view.questionStartedAt);
+    if (!Number.isFinite(revealAt)) return;
+    if (this.clock.now() < revealAt) this.clock.set(revealAt);
   }
 
   sessionRow(sessionId: string) {
@@ -230,6 +257,14 @@ class Harness {
 function readField<T = unknown>(value: unknown, key: string): T | undefined {
   if (value === null || typeof value !== 'object') return undefined;
   return (value as Record<string, unknown>)[key] as T | undefined;
+}
+
+/** 排名 / 历史响应带读取时刻 serverNow；冻结断言只比较内容本身。 */
+function withoutServerNow<T extends { serverNow: string }>(
+  value: T,
+): Omit<T, 'serverNow'> {
+  const { serverNow: _ignored, ...rest } = value;
+  return rest;
 }
 
 function expectApiError(fn: () => unknown, code: ApiErrorCode): ApiError {
@@ -284,7 +319,6 @@ const q3: QuestionSpec = {
 describe('结果页与截止边界', () => {
   it('结果页永不自动推进：超时只结算当前题，长时间等待与反复轮询都不动 currentIndex/phase', () => {
     const { room, questionRows } = harness.createRoom([q1, q2], {
-      questionCount: 2,
       answerDurationSeconds: 10,
     });
     const p1 = harness.createPlayer('玩家-不自动推进');
@@ -332,7 +366,7 @@ describe('结果页与截止边界', () => {
     expect(playerView.currentIndex).toBe(0);
 
     // 主持人手动下一题后才前进一题。
-    const next = harness.sessionService.nextQuestion(
+    const next = harness.nextQuestion(
       room,
       view.id,
       view.phaseVersion,
@@ -373,7 +407,6 @@ describe('结果页与截止边界', () => {
 
   it('超时提交被拒，即使超时回调从未触发；拒绝后结算当前题且不覆盖旧答案', () => {
     const { room, questionRows } = harness.createRoom([q1], {
-      questionCount: 1,
       answerDurationSeconds: 10,
     });
     const p1 = harness.createPlayer('玩家-超时提交');
@@ -451,7 +484,6 @@ describe('结果页与截止边界', () => {
 describe('手动结束与计时结算竞态', () => {
   it('手动先结算后，计时结算与重复手动结束都不再改变状态', () => {
     const { room } = harness.createRoom([q1], {
-      questionCount: 1,
       answerDurationSeconds: 10,
     });
     const p1 = harness.createPlayer('玩家-手动先到');
@@ -504,7 +536,6 @@ describe('手动结束与计时结算竞态', () => {
 
   it('计时先结算后，手动结束按旧版本/当前版本分别拒绝且不重复结算', () => {
     const { room } = harness.createRoom([q1], {
-      questionCount: 1,
       answerDurationSeconds: 10,
     });
     const p1 = harness.createPlayer('玩家-计时先到');
@@ -544,7 +575,6 @@ describe('手动结束与计时结算竞态', () => {
 describe('下一题与 phaseVersion 并发边界', () => {
   it('旧 phaseVersion 不能跳题；重复下一题幂等；最后一题必须用 finish', () => {
     const { room } = harness.createRoom([q1, q2, q3], {
-      questionCount: 3,
       answerDurationSeconds: 10,
     });
     const p1 = harness.createPlayer('玩家-下一题');
@@ -559,7 +589,7 @@ describe('下一题与 phaseVersion 并发边界', () => {
     expect(result.phase).toBe('question_result');
 
     const key = 'audit-next-question-key-0001';
-    const firstNext = harness.sessionService.nextQuestion(
+    const firstNext = harness.nextQuestion(
       room,
       started.id,
       result.phaseVersion,
@@ -570,7 +600,7 @@ describe('下一题与 phaseVersion 并发边界', () => {
     const versionAfterFirstNext = firstNext.phaseVersion;
 
     // 同一 Idempotency-Key 的重复点击返回当前状态，不推进。
-    const replay = harness.sessionService.nextQuestion(
+    const replay = harness.nextQuestion(
       room,
       started.id,
       result.phaseVersion,
@@ -584,7 +614,7 @@ describe('下一题与 phaseVersion 并发边界', () => {
     // 使用旧 phaseVersion 的重复“下一题”不能把 index 从 1 跳到 2。
     expectApiError(
       () =>
-        harness.sessionService.nextQuestion(
+        harness.nextQuestion(
           room,
           started.id,
           result.phaseVersion,
@@ -597,7 +627,7 @@ describe('下一题与 phaseVersion 并发边界', () => {
     // 当前版本但在答题阶段，不能再次下一题。
     expectApiError(
       () =>
-        harness.sessionService.nextQuestion(
+        harness.nextQuestion(
           room,
           started.id,
           versionAfterFirstNext,
@@ -614,7 +644,7 @@ describe('下一题与 phaseVersion 并发边界', () => {
       versionAfterFirstNext,
       null,
     );
-    const secondNext = harness.sessionService.nextQuestion(
+    const secondNext = harness.nextQuestion(
       room,
       started.id,
       result2.phaseVersion,
@@ -633,7 +663,7 @@ describe('下一题与 phaseVersion 并发边界', () => {
     // 最后一题的结果页没有“下一题”，重复点击也不能越过 finish。
     expectApiError(
       () =>
-        harness.sessionService.nextQuestion(
+        harness.nextQuestion(
           room,
           started.id,
           result3.phaseVersion,
@@ -656,7 +686,6 @@ describe('下一题与 phaseVersion 并发边界', () => {
 describe('多赛次与零作答排名', () => {
   it('同一房间多赛次的答案与得分互相隔离，旧赛次历史固化', () => {
     const { room, questionRows } = harness.createRoom([q1, q2], {
-      questionCount: 2,
       answerDurationSeconds: 10,
     });
     const p1 = harness.createPlayer('P1-隔离');
@@ -675,7 +704,7 @@ describe('多赛次与零作答排名', () => {
       s1.phaseVersion,
       null,
     );
-    harness.sessionService.nextQuestion(
+    harness.nextQuestion(
       room,
       s1.id,
       s1q1.phaseVersion,
@@ -719,7 +748,7 @@ describe('多赛次与零作答排名', () => {
       s2.phaseVersion,
       null,
     );
-    harness.sessionService.nextQuestion(room, s2.id, s2q1.phaseVersion, null);
+    harness.nextQuestion(room, s2.id, s2q1.phaseVersion, null);
     const s2q2 = harness.sessionService.getLatestAdminView(room);
     const s2Result = harness.sessionService.endQuestion(
       room,
@@ -770,9 +799,13 @@ describe('多赛次与零作答排名', () => {
     const s1RankingsAfter = harness.sessionService.getRankings(room, s1.id, {
       kind: 'admin',
     });
-    expect(s1RankingsAfter).toEqual(s1RankingsBefore);
+    expect(withoutServerNow(s1RankingsAfter)).toEqual(
+      withoutServerNow(s1RankingsBefore),
+    );
     const s1HistoryAfter = harness.sessionService.getHistoryDetail(room, s1.id);
-    expect(s1HistoryAfter).toEqual(s1HistoryBefore);
+    expect(withoutServerNow(s1HistoryAfter)).toEqual(
+      withoutServerNow(s1HistoryBefore),
+    );
 
     const s1Q1 = s1HistoryAfter.questions.find(
       (entry) => entry.questionId === questionRows[0]!.id,
@@ -790,7 +823,6 @@ describe('多赛次与零作答排名', () => {
 
   it('已加入但零作答的玩家以 0 分进入排名与历史未作答列表', () => {
     const { room, questionRows } = harness.createRoom([q1], {
-      questionCount: 1,
       answerDurationSeconds: 10,
     });
     const p1 = harness.createPlayer('P1-满分');
@@ -848,7 +880,6 @@ describe('多赛次与零作答排名', () => {
 describe('重启恢复', () => {
   it('重启后过期答题只结算当前题并停在结果，重复恢复不重复结算也不连续跳题', () => {
     const { room, questionRows } = harness.createRoom([q1, q2], {
-      questionCount: 2,
       answerDurationSeconds: 10,
     });
     const p1 = harness.createPlayer('P1-重启');
@@ -923,7 +954,6 @@ describe('重启恢复', () => {
 describe('ADR 决策回归', () => {
   it('ADR 决策一：description 创建/更新/读取贯通，玩家当前题可见且 notes 不泄露', () => {
     const { room: base } = harness.roomService.createRoom({
-      questionCount: 1,
       answerDurationSeconds: 10,
     });
     const { dto: created, row } = harness.createQuestion(base, {
@@ -1007,7 +1037,6 @@ describe('ADR 决策回归', () => {
 
   it('ADR 决策二：提交 A 后改 B，重新读取玩家视图得到 B；P2 读不到 P1', () => {
     const { room, questionRows } = harness.createRoom([q1], {
-      questionCount: 1,
       answerDurationSeconds: 10,
     });
     const p1 = harness.createPlayer('P1-本人提交');
@@ -1099,7 +1128,7 @@ describe('玩家视图泄露边界', () => {
           notes: 'HOST-ONLY-NOTES-DO-NOT-LEAK',
         },
       ],
-      { questionCount: 1, answerDurationSeconds: 10 },
+      { answerDurationSeconds: 10 },
     );
     harness.subscribe(room);
 

@@ -99,23 +99,16 @@
         "settings": {
           "$id": "RoomSettings",
           "additionalProperties": false,
-          "description": "房间 / 赛次设置。进行中的赛次会锁定设置。",
+          "description": "房间 / 赛次设置。进行中的赛次会锁定设置；题数由有序选题列表派生，不保存在设置中。",
           "type": "object",
           "required": [
-            "questionCount",
             "answerDurationSeconds"
           ],
           "properties": {
-            "questionCount": {
-              "minimum": 1,
-              "maximum": 100,
-              "description": "计划题数；开始赛次时必须与房间有序题目数一致。",
-              "type": "integer"
-            },
             "answerDurationSeconds": {
               "minimum": 10,
               "maximum": 1800,
-              "description": "每题作答时长（秒）。",
+              "description": "每题作答时长（秒）。题数不是设置字段，而是由有序选题列表长度派生。",
               "type": "integer"
             }
           }
@@ -197,7 +190,7 @@
                   ]
                 },
                 "description": {
-                  "description": "玩家可见的公开说明；答题阶段即可读取，不包含 notes。",
+                  "description": "玩家可见的公开说明；答题阶段（含揭题前准备期）即可读取，用于提前预加载，不包含 notes。揭题前客户端不得展示。",
                   "type": "string"
                 },
                 "locationName": {
@@ -255,6 +248,7 @@
           ]
         },
         "questionStartedAt": {
+          "description": "统一揭题时刻（绝对时间）。开始 / 下一题动作时写入 = 动作时间 + 5 秒准备期；早于该时刻服务端拒绝提交与手动结束，客户端隐藏图片 / 题干 / 地图操作并显示准备倒计时。仅 answering 阶段非空。",
           "anyOf": [
             {
               "$id": "IsoDateTime",
@@ -270,7 +264,7 @@
           ]
         },
         "deadlineAt": {
-          "description": "服务端截止时间；倒计时以此为准。仅 answering 阶段非空。",
+          "description": "服务端截止时间 = questionStartedAt + 作答时长；倒计时以此为准（准备期不计入作答时长）。仅 answering 阶段非空。",
           "anyOf": [
             {
               "$id": "IsoDateTime",
