@@ -146,7 +146,7 @@ class MapErrorBoundary extends Component<
           <AlertTriangle className="size-5" />
           <p className="font-medium text-foreground">地图无法加载</p>
           <p className="max-w-sm text-xs leading-relaxed">
-            请确认浏览器支持 WebGL，且 MapTiler 服务与同源 /map-tiles 代理已启动。
+            请刷新页面重试；如果仍然打不开，可以换一个浏览器或稍后再试。
           </p>
         </div>
       );

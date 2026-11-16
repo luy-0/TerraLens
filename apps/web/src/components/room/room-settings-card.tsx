@@ -7,14 +7,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { RoomSettings } from "@/lib/api/types";
-import {
-  MAX_ANSWER_DURATION_SECONDS,
-  MAX_QUESTION_COUNT,
-} from "@/lib/api/types";
+import { MAX_ANSWER_DURATION_SECONDS } from "@/lib/api/types";
 import { formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const QUESTION_PRESETS = [5, 10, 15, 20];
 const SECOND_PRESETS = [30, 45, 60, 90, 120];
 
 export function RoomSettingsCard({
@@ -30,20 +26,15 @@ export function RoomSettingsCard({
   readyCount: number;
   onSave: (settings: RoomSettings) => void;
 }) {
-  const [planned, setPlanned] = useState(settings.plannedQuestions);
   const [seconds, setSeconds] = useState(settings.answerSeconds);
 
   useEffect(() => {
-    setPlanned(settings.plannedQuestions);
     setSeconds(settings.answerSeconds);
-  }, [settings.plannedQuestions, settings.answerSeconds]);
+  }, [settings.answerSeconds]);
 
-  const dirty =
-    planned !== settings.plannedQuestions || seconds !== settings.answerSeconds;
+  const selectedCount = settings.questionIds.length;
+  const dirty = seconds !== settings.answerSeconds;
   const invalid =
-    !Number.isFinite(planned) ||
-    planned < 1 ||
-    planned > MAX_QUESTION_COUNT ||
     !Number.isFinite(seconds) ||
     seconds < 10 ||
     seconds > MAX_ANSWER_DURATION_SECONDS;
@@ -57,41 +48,25 @@ export function RoomSettingsCard({
           {locked && <Lock className="text-muted-foreground size-3.5" />}
         </CardTitle>
         <p className="text-muted-foreground text-xs leading-relaxed">
-          默认 10 题、每题 60 秒。创建本场后设置与题目顺序锁定。
+          默认每题 60 秒；等待阶段可调整，开赛后设置与题目顺序锁定。
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label>计划题数</Label>
-            <Badge variant={readyCount >= planned ? "success" : "warning"}>
-              已就绪 {readyCount} / {planned}
+            <Label>本场题数</Label>
+            <Badge
+              variant={
+                selectedCount > 0 && readyCount >= selectedCount
+                  ? "success"
+                  : "warning"
+              }
+            >
+              已就绪 {readyCount} / {selectedCount} 题
             </Badge>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {QUESTION_PRESETS.map((value) => (
-              <PresetButton
-                key={value}
-                active={planned === value}
-                disabled={locked}
-                onClick={() => setPlanned(value)}
-              >
-                {value} 题
-              </PresetButton>
-            ))}
-          </div>
-          <Input
-            type="number"
-            min={1}
-            max={MAX_QUESTION_COUNT}
-            value={planned}
-            onChange={(event) => setPlanned(Number(event.target.value))}
-            disabled={locked}
-            aria-label="自定义计划题数"
-            className="h-9"
-          />
-          <p className="text-muted-foreground text-[11px]">
-            1–{MAX_QUESTION_COUNT} 题。开赛时取排序中前 N 道已就绪题目。
+          <p className="text-muted-foreground text-[11px] leading-relaxed">
+            至少 1 道已就绪题目才能开放本场；未加入列表的题目不会出现。
           </p>
         </div>
 
@@ -126,7 +101,7 @@ export function RoomSettingsCard({
             className="h-9"
           />
           <p className="text-muted-foreground text-[11px]">
-            10–{MAX_ANSWER_DURATION_SECONDS} 秒（默认 60 秒）。计时以服务端截止时间为准。
+            10–{MAX_ANSWER_DURATION_SECONDS} 秒（默认 60 秒）。
           </p>
         </div>
 
@@ -135,7 +110,7 @@ export function RoomSettingsCard({
             variant={dirty ? "default" : "outline"}
             className="w-full"
             disabled={!dirty || invalid || saving}
-            onClick={() => onSave({ ...settings, plannedQuestions: planned, answerSeconds: seconds })}
+            onClick={() => onSave({ ...settings, answerSeconds: seconds })}
           >
             <Save />
             {saving ? "保存中" : dirty ? "保存设置" : "设置已保存"}

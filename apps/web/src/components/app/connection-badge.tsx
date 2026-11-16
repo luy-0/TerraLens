@@ -16,7 +16,7 @@ const copy: Record<
     tone: "text-emerald-700 dark:text-emerald-400",
   },
   reconnecting: {
-    label: "重连中 · 轮询补偿",
+    label: "正在重连",
     dot: "bg-amber-500 animate-soft-pulse",
     tone: "text-amber-700 dark:text-amber-400",
   },
@@ -45,7 +45,7 @@ export function ConnectionBadge({
         item.tone,
         className,
       )}
-      title={`${item.label} · 状态通过 SSE 推送，断线时自动轮询补偿`}
+      title={item.label}
       aria-label={item.label}
     >
       <span className={cn("size-1.5 rounded-full", item.dot)} />

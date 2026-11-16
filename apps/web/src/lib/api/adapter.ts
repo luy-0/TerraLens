@@ -12,6 +12,7 @@ import type {
   JoinResult,
   PlayerIdentity,
   PlayerLiveView,
+  ManagementRecovery,
   Question,
   QuestionStatus,
   Room,
@@ -50,7 +51,8 @@ export interface UploadedImage {
  */
 export interface TerraLensApi {
   createRoom(): Promise<CreateRoomResult>;
-  establishManagementSession(code: string, managementKey: string): Promise<void>;
+  /** 只用管理 Key 恢复；服务端返回 Key 所属房间与导航路径。 */
+  recoverManagementSession(managementKey: string): Promise<ManagementRecovery>;
   getManagedRoom(code: string): Promise<Room>;
   updateSettings(code: string, settings: RoomSettings): Promise<RoomSettings>;
   reorderQuestions(code: string, questionIds: string[]): Promise<string[]>;
@@ -98,6 +100,11 @@ export interface TerraLensApi {
   ): Promise<PlayerLiveView>;
 
   getHostRoom(code: string): Promise<HostLiveView>;
+  /**
+   * 轻量时间校准：请求 `/api/health` 的 `serverNow`，只用于校准服务端时钟。
+   * 冷启动 / 弱网 / 本地时钟偏差时尽快获得低负载往返样本，不返回业务数据。
+   */
+  calibrateServerClock(): Promise<void>;
   getHistory(code: string): Promise<HistoryList>;
   getHistoryDetail(code: string, sessionId: string): Promise<HistoryDetail>;
 

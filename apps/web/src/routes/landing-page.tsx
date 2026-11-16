@@ -57,7 +57,6 @@ export function LandingPage() {
   const [joinCode, setJoinCode] = useState("");
   const [joinError, setJoinError] = useState<string | null>(null);
 
-  const [manageCode, setManageCode] = useState("");
   const [manageKey, setManageKey] = useState("");
   const [restoring, setRestoring] = useState(false);
   const [restoreError, setRestoreError] = useState<string | null>(null);
@@ -257,7 +256,7 @@ export function LandingPage() {
                 恢复主持人
               </CardTitle>
               <CardDescription>
-                在新设备或清除浏览器数据后，用房间号和管理 Key 恢复管理权限。
+                只需管理 Key，即可恢复主持人权限，无需房间号。
               </CardDescription>
             </CardHeader>
             <CardContent className="mt-auto">
@@ -265,55 +264,39 @@ export function LandingPage() {
                 className="space-y-3"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (!isValidRoomCode(manageCode)) {
-                    setRestoreError("请输入六位数字房间号。");
-                    return;
-                  }
                   if (!manageKey.trim()) {
                     setRestoreError("请输入管理 Key。");
+                    return;
+                  }
+                  if (manageKey.trim().length < 20) {
+                    setRestoreError("管理 Key 格式不正确，请粘贴完整的 Key。");
                     return;
                   }
                   setRestoring(true);
                   setRestoreError(null);
                   void api
-                    .establishManagementSession(manageCode, manageKey.trim())
-                    .then(() => {
-                      window.location.assign(`/manage/${manageCode}`);
+                    .recoverManagementSession(manageKey.trim())
+                    .then((recovery) => {
+                      // Key 只留在内存表单；导航地址只含房间号。
+                      window.location.assign(recovery.managePath);
                     })
                     .catch((error) => setRestoreError(errorMessage(error)))
                     .finally(() => setRestoring(false));
                 }}
               >
-                <div className="grid grid-cols-[0.9fr_1.1fr] gap-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="manage-code">房间号</Label>
-                    <Input
-                      id="manage-code"
-                      value={manageCode}
-                      onChange={(event) => {
-                        setManageCode(formatRoomCodeInput(event.target.value));
-                        setRestoreError(null);
-                      }}
-                      inputMode="numeric"
-                      autoComplete="off"
-                      placeholder="000000"
-                      className="font-mono tracking-[0.18em]"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="manage-key">管理 Key</Label>
-                    <Input
-                      id="manage-key"
-                      value={manageKey}
-                      onChange={(event) => {
-                        setManageKey(event.target.value);
-                        setRestoreError(null);
-                      }}
-                      type="password"
-                      autoComplete="off"
-                      placeholder="粘贴 Key"
-                    />
-                  </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="manage-key">管理 Key</Label>
+                  <Input
+                    id="manage-key"
+                    value={manageKey}
+                    onChange={(event) => {
+                      setManageKey(event.target.value);
+                      setRestoreError(null);
+                    }}
+                    type="password"
+                    autoComplete="off"
+                    placeholder="粘贴创建房间时保存的 Key"
+                  />
                 </div>
                 {restoreError && (
                   <p className="text-destructive text-xs">{restoreError}</p>
@@ -344,19 +327,14 @@ export function LandingPage() {
             text="每题只展示一张景区图片。玩家在真实地图上选点，结束前可以反复修改，以最后一次提交为准。"
           />
           <InfoBlock
-            title="计时由服务端掌握"
-            text="倒计时结束或房主手动结束本题后进入结果页。结果绝不自动推进，下一题只由房主点击。"
+            title="每题单独计时"
+            text="倒计时结束或房主手动结束本题后进入结果页。结果页不会自动跳题，下一题只由房主点击。"
           />
           <InfoBlock
             title="分数只看距离"
-            text="每题 0–100 分，100 × 2^(−距离km/50)，不考虑速度。总分相加，同分并列。"
+            text="每题 0–100 分，离正确答案越近分数越高，不考虑答题速度。总分相加，同分并列。"
           />
         </section>
-
-        <p className="text-muted-foreground mt-10 max-w-md text-[11px] leading-relaxed">
-          山河图寻主要面向中国场景。地图使用自建 MapTiler 数据与同源代理，
-          图片定位只读取 EXIF GPS，不进行视觉识别。
-        </p>
       </main>
 
       <Dialog open={keyDialogOpen} onOpenChange={setKeyDialogOpen}>
@@ -406,7 +384,7 @@ export function LandingPage() {
                   <div className="col-start-2">
                     <p className="font-medium">不要截图发到玩家群</p>
                     <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
-                      持有 Key 的人可以控制题目和游戏进程。若丢失且当前浏览器会话失效，
+                      持有 Key 的人可以控制题目和游戏进程。若丢失且本浏览器已清除数据，
                       将无法恢复管理权限。
                     </p>
                   </div>

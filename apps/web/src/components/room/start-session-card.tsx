@@ -33,9 +33,10 @@ export function StartSessionCard({
 }) {
   const [error, setError] = useState<string | null>(null);
   const session = room.activeSession;
-  const planned = room.settings.plannedQuestions;
-  const countMatches = totalCount === planned;
-  const readyEnough = countMatches && readyCount >= planned;
+  // 题数由已选有序题目列表派生，不读取任何“计划题数”设置。
+  const planned = room.settings.questionIds.length;
+  const hasQuestions = planned > 0 && totalCount > 0;
+  const readyEnough = hasQuestions && readyCount >= planned;
 
   if (session && session.phase !== "finished") {
     return (
@@ -47,7 +48,7 @@ export function StartSessionCard({
             本场已开放
           </CardTitle>
           <p className="text-muted-foreground text-xs leading-relaxed">
-            分享房间号或二维码让玩家加入；准备内容已锁定。
+            分享房间号或二维码让玩家加入；等待阶段仍可调整题目、顺序和设置，开赛后锁定。
           </p>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -97,19 +98,15 @@ export function StartSessionCard({
           开放本场
         </CardTitle>
         <p className="text-muted-foreground text-xs leading-relaxed">
-          创建等待开始的赛次。玩家从当前阶段加入，错过的题目不补答。
+          开放后进入等待开始阶段。玩家从当前阶段加入，错过的题目不补答。
         </p>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="space-y-1.5 text-sm">
           <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">计划题数</span>
-            <span className="font-medium">{planned} 题</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">房间题目</span>
-            <span className={countMatches ? "font-medium" : "text-destructive font-medium"}>
-              {totalCount} 题
+            <span className="text-muted-foreground">本场题数</span>
+            <span className={hasQuestions ? "font-medium" : "text-destructive font-medium"}>
+              {planned} 题
             </span>
           </div>
           <div className="flex items-center justify-between">
@@ -124,23 +121,22 @@ export function StartSessionCard({
           </div>
         </div>
 
-        {!countMatches ? (
+        {!hasQuestions ? (
           <InlineNotice tone="warning">
             <span className="col-start-2 text-xs leading-relaxed">
-              房间题目数 {totalCount} 与计划题数 {planned} 不一致。服务端要求二者相等才能开始，
-              请调整设置或题目数量。
+              还没有选定题目。至少把 1 道已就绪题目加入出题列表才能开放本场。
             </span>
           </InlineNotice>
         ) : !readyEnough ? (
           <InlineNotice tone="warning">
             <span className="col-start-2 text-xs leading-relaxed">
-              还需要 {planned - readyCount} 道已就绪题目。请完成图片、地点名称和答案坐标后设为就绪。
+              已选 {planned} 题中还有 {planned - readyCount} 道未就绪。请完成图片、地点名称和答案坐标后设为就绪。
             </span>
           </InlineNotice>
         ) : (
           <p className="text-muted-foreground flex items-start gap-1.5 text-[11px] leading-relaxed">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
-            创建后题目、顺序和设置将锁定，直到本场结束。
+            开赛后题目、顺序和设置将锁定，直到本场结束。
           </p>
         )}
 

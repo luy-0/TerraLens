@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -17,6 +17,7 @@ import { InlineNotice } from "@/components/app/form-error";
 import { AnswerCountdown } from "@/components/room/countdown";
 import { EmptyState } from "@/components/room/empty-state";
 import { ImagePanel } from "@/components/room/image-panel";
+import { PrepPanel } from "@/components/room/prep-panel";
 import { PhaseBadge } from "@/components/room/phase-badge";
 import { PlayerList } from "@/components/room/player-list";
 import {
@@ -44,7 +45,10 @@ import {
 } from "@/components/ui/dialog";
 import { Progress, Skeleton } from "@/components/ui/progress";
 import { useToast } from "@/components/ui/toast";
+import { useCountdown } from "@/hooks/use-countdown";
 import { useRoomLive } from "@/hooks/use-room-live";
+import { usePreloadImage } from "@/hooks/use-preload-image";
+import { useQuestionReveal } from "@/hooks/use-question-reveal";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/api/errors";
 import type { HistoryDetail, HistoryEntry } from "@/lib/api/types";
@@ -67,6 +71,32 @@ export function HostControlPanel({
     "host",
     code,
   );
+  // 统一揭题：准备期大屏同样只显示准备倒计时，不提前泄露图片 / 题干。
+  const reveal = useQuestionReveal(
+    view?.question?.revealAt ?? null,
+    Boolean(view?.question),
+  );
+  const preparing = reveal.preparing;
+  const revealAt = view?.question?.revealAt ?? null;
+  const answering = view?.session.phase === "answering";
+  const { expired } = useCountdown(
+    view?.question?.deadlineAt ?? null,
+    view?.serverTime,
+    answering,
+  );
+  usePreloadImage(view?.question?.imageUrl);
+
+  // 准备期拿到的视图里 `canEndQuestion` 为 false（服务端按揭题时刻判定）。
+  // 揭题后如果没有任何人提交，就不会有新的推动力刷新视图，按钮会一直停用。
+  // 所以到点后主动安全刷新一次：服务端重新计算 `canEndQuestion`，兜底仍由服务端裁决。
+  const refreshedRevealRef = useRef<string | null>(null);
+  const refreshedDeadlineRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!revealAt || preparing) return;
+    if (refreshedRevealRef.current === revealAt) return;
+    refreshedRevealRef.current = revealAt;
+    void refresh();
+  }, [preparing, refresh, revealAt]);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [endDialogOpen, setEndDialogOpen] = useState(false);
@@ -74,6 +104,16 @@ export function HostControlPanel({
   const [historyDetail, setHistoryDetail] = useState<HistoryDetail | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+
+  // 截止时间到达且无人提交时，服务端要等下一次请求才结算；这里主动刷新一次，
+  // 让大屏自然进入结果页，而不是停在不可操作的答题页等轮询。
+  useEffect(() => {
+    const deadlineAt = view?.question?.deadlineAt ?? null;
+    if (!answering || !deadlineAt || !expired) return;
+    if (refreshedDeadlineRef.current === deadlineAt) return;
+    refreshedDeadlineRef.current = deadlineAt;
+    void refresh();
+  }, [answering, expired, refresh, view?.question?.deadlineAt]);
 
   const run = async (label: string, task: () => Promise<void>) => {
     setBusy(label);
@@ -156,6 +196,10 @@ export function HostControlPanel({
   const { session } = view;
   const submitted = view.submittedCount;
   const playerCount = view.players.length;
+  // 揭题后服务端本就允许结束本题（与提交数无关）；本地只补“准备期视图缓存了
+  // canEndQuestion=false”这一种情况，真提前结束仍然由服务端 409 兜底。
+  const canEndQuestion =
+    session.canEndQuestion || (Boolean(revealAt) && !preparing);
 
   return (
     <div className="space-y-4">
@@ -249,23 +293,34 @@ export function HostControlPanel({
       {session.phase === "answering" && view.question && (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="space-y-3">
-            <ImagePanel
-              src={view.question.imageUrl}
-              alt={`第 ${view.question.index} 题图片`}
-              className="h-[44vh] min-h-64 lg:h-[60vh]"
-            />
+            {preparing ? (
+              <PrepPanel
+                testId="host-prep-image"
+                seconds={reveal.secondsUntilReveal}
+                hint="所有屏幕将同时揭题"
+                className="h-[44vh] min-h-64 lg:h-[60vh]"
+              />
+            ) : (
+              <ImagePanel
+                src={view.question.imageUrl}
+                alt={`第 ${view.question.index} 题图片`}
+                className="h-[44vh] min-h-64 lg:h-[60vh]"
+              />
+            )}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-medium">
                   第 {view.question.index} / {view.question.total} 题
                 </p>
-                {view.question.description && (
+                {!preparing && view.question.description && (
                   <p className="text-muted-foreground mt-1 max-w-2xl text-sm leading-relaxed">
                     {view.question.description}
                   </p>
                 )}
               </div>
-              <Badge variant="success">答题中 · 答案未公开</Badge>
+              <Badge variant={preparing ? "muted" : "success"}>
+                {preparing ? "准备中 · 即将揭题" : "答题中 · 答案未公开"}
+              </Badge>
             </div>
           </div>
 
@@ -278,14 +333,27 @@ export function HostControlPanel({
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <AnswerCountdown
-                  deadlineAt={view.question.deadlineAt}
-                  serverTime={view.serverTime}
-                  totalSeconds={session.answerSeconds}
-                  size="lg"
-                />
+                {preparing ? (
+                  <div data-testid="host-prep-notice">
+                    <p className="flex items-center gap-1.5 text-lg font-semibold tabular-nums">
+                      {reveal.secondsUntilReveal} 秒后统一揭题
+                    </p>
+                    <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
+                      所有屏幕在同一时刻揭题；准备期不计入作答时长。
+                    </p>
+                  </div>
+                ) : (
+                  <AnswerCountdown
+                    deadlineAt={view.question.deadlineAt}
+                    serverTime={view.serverTime}
+                    totalSeconds={session.answerSeconds}
+                    size="lg"
+                  />
+                )}
                 <p className="text-muted-foreground mt-3 text-[11px] leading-relaxed">
-                  以服务端截止时间为准。房主离线不会暂停计时，超时答案不会被接收。
+                  {preparing
+                    ? "准备结束后才开始作答倒计时，玩家此刻无法选点或提交。"
+                    : "倒计时到点自动结束本题。房主离线不会暂停计时，超时答案不会被接收。"}
                 </p>
               </CardContent>
             </Card>
@@ -315,7 +383,7 @@ export function HostControlPanel({
               variant="outline"
               className="w-full"
               onClick={() => setEndDialogOpen(true)}
-              disabled={busy !== null}
+              disabled={busy !== null || !canEndQuestion}
             >
               <Square />
               结束本题

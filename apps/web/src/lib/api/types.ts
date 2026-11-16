@@ -24,7 +24,6 @@ export type {
 // the single source of truth.
 export {
   DEFAULT_ANSWER_DURATION_SECONDS,
-  DEFAULT_QUESTION_COUNT,
   HISTORY_CONTENT_NOTICE,
   HOST_EXCLUSION_NOTICE,
   IMAGE_ACCEPTED_MEDIA_TYPES,
@@ -32,9 +31,7 @@ export {
   MAX_IMAGE_BYTES,
   MAX_IMAGE_EDGE,
   MAX_IMAGE_PIXELS,
-  MAX_QUESTION_COUNT,
   MIN_ANSWER_DURATION_SECONDS,
-  MIN_QUESTION_COUNT,
   SCORING_VERSION,
 } from "@terralens/contracts";
 
@@ -69,8 +66,11 @@ export interface Question {
 }
 
 export interface RoomSettings {
-  plannedQuestions: number;
   answerSeconds: number;
+  /**
+   * 有序选题列表。长度即赛次题数；服务端同样以该列表为准，
+   * 不再有独立的“计划题数”设置。
+   */
   questionIds: string[];
 }
 
@@ -131,6 +131,8 @@ export interface PlayerQuestion {
   imageUrl: string | null;
   description: string;
   deadlineAt: string | null;
+  /** 统一揭题时刻（服务端questionStartedAt）；此刻前隐藏图片 / 题干 / 地图操作。 */
+  revealAt: string | null;
 }
 
 export interface SubmittedAnswer {
@@ -242,6 +244,8 @@ export interface HostQuestion {
   imageUrl: string | null;
   description: string;
   deadlineAt: string | null;
+  /** 统一揭题时刻；此刻前大屏也只显示准备倒计时。 */
+  revealAt: string | null;
 }
 
 export interface HostLiveView extends RoomLiveBase {
@@ -256,6 +260,13 @@ export interface CreateRoomResult {
   room: Room;
   managementKey: string;
   adminSessionExpiresAt: string;
+}
+
+export interface ManagementRecovery {
+  /** Key 所属房间，由服务端摘要查找后返回。 */
+  code: string;
+  /** 恢复成功后应导航到的管理页面路径。 */
+  managePath: string;
 }
 
 export interface JoinResult {

@@ -58,9 +58,14 @@ export function shouldApplyView(
 /**
  * Monotonic request ordering + code-generation guard.
  *
- * - begin() marks a new read. Only the latest read may apply.
- * - invalidate() is called after an authoritative write (e.g. submit response)
- *   so an already in-flight read cannot overwrite it.
+ * - begin() marks a new read.
+ * - A read may be *superseded* by a newer read without being discarded: the last
+ *   completed read of the same generation is still allowed to apply, because
+ *   `shouldApplyView` already rejects anything older than what is on screen.
+ *   否则慢网下“SSE 触发的新请求”会作废已经到手的完整视图，白等下一个 RTT
+ *   （实测 3 秒延迟下揭题整体推迟约 6 秒）。
+ * - invalidate() is called after an authoritative write (e.g. submit response):
+ *   it bumps the generation so every already in-flight read is permanently stale.
  * - advanceGeneration() is called when the room code/effect changes; every
  *   older read becomes permanently stale, even if a new effect later resets
  *   other shared flags.
@@ -80,6 +85,12 @@ export class LiveRequestGate {
     return { generation: this.generation, sequence: this.sequence };
   }
 
+  /** 同一代次（未被写入 / 换房间作废）的读可以应用，顺序由 `shouldApplyView` 判定。 */
+  isLive(ticket: { generation: number; sequence: number }): boolean {
+    return ticket.generation === this.generation;
+  }
+
+  /** 严格最新读（仅用于诊断 / 测试）。 */
   isCurrent(ticket: { generation: number; sequence: number }): boolean {
     return (
       ticket.generation === this.generation &&
@@ -88,6 +99,8 @@ export class LiveRequestGate {
   }
 
   invalidate(): void {
-    this.sequence += 1;
+    // 写入后作废所有在读 GET：提升代次，旧读永远不再应用。
+    this.generation += 1;
+    this.sequence = 0;
   }
 }

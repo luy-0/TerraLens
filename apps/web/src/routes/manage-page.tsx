@@ -172,9 +172,9 @@ export function ManagePage() {
       (question) => question.status === "ready" && ordered.has(question.id),
     ).length;
   }, [questions, room?.settings.questionIds]);
-  const locked = Boolean(
-    room?.activeSession && room.activeSession.phase !== "finished",
-  );
+  const locked =
+    room?.activeSession?.phase === "answering" ||
+    room?.activeSession?.phase === "result";
 
   const replaceQuestion = (updated: Question) => {
     setRoom((current) => {
@@ -389,8 +389,16 @@ export function ManagePage() {
     setGateBusy(true);
     setGateError(null);
     try {
-      await api.establishManagementSession(code, gateKey.trim());
+      const recovery = await api.recoverManagementSession(gateKey.trim());
       setGateKey("");
+      if (recovery.code !== code) {
+        toast({
+          title: `已恢复房间 ${recovery.code}`,
+          description: "这个管理 Key 属于另一个房间，正在跳转到对应房间。",
+        });
+        navigate(recovery.managePath, { replace: true });
+        return;
+      }
       setNeedsKey(false);
       setLoading(true);
       await fetchRoom();
@@ -456,8 +464,7 @@ export function ManagePage() {
               </span>
               <h1 className="mt-3 text-lg font-semibold">需要管理权限</h1>
               <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-                输入房间 {code} 的管理 Key。Key 只用于验证，不会显示在地址栏、
-                二维码或玩家链接中。
+                输入管理 Key，即可进入对应房间。
               </p>
             </div>
             <form className="space-y-3" onSubmit={submitGate}>
@@ -528,7 +535,7 @@ export function ManagePage() {
           <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-xs">
             <span>
               已就绪 <strong className="text-foreground">{readyCount}</strong> /{" "}
-              {room.settings.plannedQuestions} 题
+              {room.settings.questionIds.length} 题
             </span>
             <span>每题 {room.settings.answerSeconds} 秒</span>
           </div>
@@ -646,7 +653,7 @@ export function ManagePage() {
               <EmptyState
                 icon={Plus}
                 title="本场还没有开放"
-                description="先在「题目准备」中完成至少计划数量的就绪题目，然后创建本场。"
+                description="先在「题目准备」中加入至少 1 道就绪题目，然后创建本场。题目数量由已选顺序决定。"
                 action={
                   <Button variant="outline" onClick={() => setTab("prepare")}>
                     去准备题目
@@ -730,7 +737,7 @@ export function ManagePage() {
                 <DialogTitle>房间已复制</DialogTitle>
                 <DialogDescription>
                   新房间有独立的六位房间号和管理 Key，题目与设置已复制。
-                  管理 Key 只显示这一次；当前浏览器的管理会话会切换到新房间。
+                  管理 Key 只显示这一次；当前浏览器的管理权限会切换到新房间。
                 </DialogDescription>
               </DialogHeader>
               <div className="bg-muted/40 rounded-lg border p-4 text-center">

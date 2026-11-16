@@ -1,11 +1,12 @@
 import type {
-  AdminLoginResponse,
+  AdminKeyRecoveryResponse,
   AnswerResult,
   CreateQuestionRequest,
   CreateRoomRequest,
   CreateRoomResponse,
   ErrorResponse,
   HeartbeatEvent,
+  HealthResponse,
   HistoryDetailResponse,
   HistorySessionSummary,
   PhaseActionRequest,
@@ -35,10 +36,15 @@ import type {
   GamePhase as ContractGamePhase,
   PlayerSummary as ContractPlayerSummary,
 } from "@terralens/contracts";
-import { HISTORY_CONTENT_NOTICE, IMAGE_ACCEPTED_MEDIA_TYPES } from "@terralens/contracts";
+import {
+  API_PATHS,
+  HISTORY_CONTENT_NOTICE,
+  IMAGE_ACCEPTED_MEDIA_TYPES,
+} from "@terralens/contracts";
 
 import type { TerraLensApi, UploadedImage, RoomEvent } from "./adapter";
 import { ApiError } from "./errors";
+import { monotonicNow, observeServerTime } from "@/lib/server-clock";
 import type {
   Coordinates,
   GamePhase,
@@ -50,6 +56,7 @@ import type {
   PlayerLiveView,
   PlayerQuestion,
   PlayerSummary,
+  ManagementRecovery,
   Question,
   QuestionResult,
   RankingRow,
@@ -106,7 +113,6 @@ function toUiSettings(
   questionIds: string[],
 ): RoomSettings {
   return {
-    plannedQuestions: settings.questionCount,
     answerSeconds: settings.answerDurationSeconds,
     questionIds: [...questionIds],
   };
@@ -163,6 +169,8 @@ function toUiPlayerQuestion(
     imageUrl: question.imageUrl,
     description: question.description,
     deadlineAt: session.deadlineAt,
+    // 统一揭题时刻：准备期隐藏图片 / 题干 / 地图操作，到点即揭题。
+    revealAt: session.questionStartedAt,
   };
 }
 
@@ -184,7 +192,7 @@ function toUiResult(
 ): QuestionResult {
   if (!result.question.answer) {
     throw new ApiError(
-      "服务端结果缺少标准答案。",
+      "暂时无法显示本题结果，请刷新页面重试。",
       500,
       "internal_error",
     );
@@ -306,6 +314,8 @@ async function request<T>(
   const { json, ...rest } = init;
   const headers = new Headers(rest.headers);
   if (json !== undefined) headers.set("Content-Type", "application/json");
+  // HTTP 边界记录发出 / 收到时刻，用于低 RTT 服务端时钟校准。
+  const sentMonoMs = monotonicNow();
   let response: Response;
   try {
     response = await fetch(path, {
@@ -315,28 +325,34 @@ async function request<T>(
       body: json !== undefined ? JSON.stringify(json) : rest.body,
     });
   } catch {
-    throw new ApiError("无法连接服务器，请检查网络后重试。", 0, "network");
+    throw new ApiError("无法连接，请检查网络后重试。", 0, "network");
   }
-
   if (response.status === 204) return undefined as T;
 
   const text = await response.text();
+  // 收到时刻必须是**完整 body 读完**之后：`fetch` 只 resolve 到响应头，
+  // 慢网下 body 还要再传一段。用响应头时刻会把服务端时间估晚一个 body 传输
+  // 时长，从而让揭题 / 倒计时整体滞后；这里与 health、session 用同一完成边界。
+  const receivedMonoMs = monotonicNow();
   let body: unknown = null;
   if (text.length > 0) {
     try {
       body = JSON.parse(text);
     } catch {
       if (!response.ok) {
-        throw new ApiError(`请求失败（${response.status}）。`, response.status, "internal_error");
+        throw new ApiError(`操作失败（${response.status}）。`, response.status, "internal_error");
       }
-      throw new ApiError("服务端返回了无法解析的响应。", response.status, "internal_error");
+      throw new ApiError("返回的数据异常，请刷新页面重试。", response.status, "internal_error");
     }
+    // 响应体里的 serverNow 是时间样本；全部有限 RTT 样本都保留（高 RTT 只在
+    // uncertainty 上体现，作诊断，不用于提前揭题）。
+    observeServerTime(body, sentMonoMs, receivedMonoMs);
   }
 
   if (!response.ok) {
     const error = (body as ErrorResponse | null)?.error;
     throw new ApiError(
-      error?.message || `请求失败（${response.status}）。`,
+      error?.message || `操作失败（${response.status}）。`,
       response.status,
       error?.code || "internal_error",
     );
@@ -360,7 +376,8 @@ const paths = {
   rooms: "/api/rooms",
   room: (code: string) => `/api/rooms/${code}`,
   roomAdmin: (code: string) => `/api/rooms/${code}/admin`,
-  adminSession: (code: string) => `/api/rooms/${code}/admin/session`,
+  adminKeySession: API_PATHS.adminSession,
+  roomAdminSession: (code: string) => `/api/rooms/${code}/admin/session`,
   roomSettings: (code: string) => `/api/rooms/${code}/settings`,
   questions: (code: string) => `/api/rooms/${code}/questions`,
   question: (code: string, id: string) =>
@@ -471,11 +488,18 @@ export const httpApi: TerraLensApi = {
     };
   },
 
-  async establishManagementSession(code, managementKey) {
-    await request<AdminLoginResponse>(paths.adminSession(code), {
-      method: "POST",
-      json: { managementKey },
-    });
+  async recoverManagementSession(managementKey): Promise<ManagementRecovery> {
+    const response = await request<AdminKeyRecoveryResponse>(
+      paths.adminKeySession,
+      {
+        method: "POST",
+        json: { managementKey },
+      },
+    );
+    return {
+      code: response.navigation.joinCode,
+      managePath: response.navigation.managePath,
+    };
   },
 
   async getManagedRoom(code) {
@@ -487,7 +511,7 @@ export const httpApi: TerraLensApi = {
     try {
       const latest = await getSession(code);
       if (latest.role !== "admin") {
-        throw new ApiError("管理会话已失效。", 403, "admin_required");
+        throw new ApiError("管理权限已失效，请重新输入管理 Key。", 403, "admin_required");
       }
       session = latest;
     } catch (error) {
@@ -504,7 +528,6 @@ export const httpApi: TerraLensApi = {
 
   async updateSettings(code, settings) {
     const body: UpdateRoomSettingsRequest = {
-      questionCount: settings.plannedQuestions,
       answerDurationSeconds: settings.answerSeconds,
     };
     const response = await request<RoomAdminView>(paths.roomSettings(code), {
@@ -725,6 +748,11 @@ export const httpApi: TerraLensApi = {
 
   async getHistory(code) {
     return fetchHistory(code);
+  },
+
+  async calibrateServerClock() {
+    // 只有 status / serverNow / version；`request()` 在 HTTP 边界记录往返样本。
+    await request<HealthResponse>(API_PATHS.health);
   },
 
   async getHistoryDetail(code, sessionId) {

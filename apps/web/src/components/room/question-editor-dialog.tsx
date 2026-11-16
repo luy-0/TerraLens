@@ -203,7 +203,7 @@ export function QuestionEditorDialog({
     setFormError(null);
     if (status === "ready" && !readyCandidate) {
       setFormError(
-        "设为就绪需要图片、地点名称和答案坐标。地图选点或读取 GPS 后再保存。",
+        "设为就绪需要图片、地点名称和答案坐标。地图选点或读取照片位置后再保存。",
       );
       return;
     }
@@ -343,19 +343,19 @@ export function QuestionEditorDialog({
               {gpsState === "reading" && (
                 <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
                   <Loader2 className="size-3.5 animate-spin" />
-                  正在读取图片 EXIF GPS
+                  正在读取照片位置信息
                 </p>
               )}
               {gpsState === "found" && (
                 <p className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
                   <CheckCircle2 className="size-3.5" />
-                  已从 EXIF 读取坐标，请核对后确认地点名称
+                  已读取照片位置信息，请核对
                 </p>
               )}
               {gpsState === "missing" && (
                 <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
                   <MapPin className="size-3.5" />
-                  未检测到 EXIF GPS，请在地图上手动选点
+                  照片未包含位置信息，请手动选点
                 </p>
               )}
             </section>
@@ -446,7 +446,7 @@ export function QuestionEditorDialog({
                 hint={
                   answer
                     ? "拖动标记或点击地图可修正答案位置"
-                    : "点击地图放置答案位置，或读取图片 EXIF GPS"
+                    : "点击地图放置答案位置，或读取照片位置"
                 }
               />
               <div className="grid grid-cols-2 gap-2">
@@ -480,7 +480,7 @@ export function QuestionEditorDialog({
                 </div>
               </div>
               <p className="text-muted-foreground text-[11px]">
-                统一使用 WGS84 经纬度。答案不会出现在玩家答题视图中。
+                答案不会出现在玩家答题视图中。
               </p>
             </div>
 

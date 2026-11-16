@@ -41,7 +41,7 @@ export function QuestionList({
             </span>
           </h2>
           <p className="text-muted-foreground mt-0.5 text-[11px]">
-            开赛时按此顺序取前「计划题数」道已就绪题目。
+            开赛时按此顺序出题，选几道就是几题；未加入列表的题目不会出现。
           </p>
         </div>
         <Button size="sm" onClick={onAdd} disabled={locked}>
@@ -53,7 +53,7 @@ export function QuestionList({
       {locked && (
         <div className="text-muted-foreground flex items-center gap-1.5 rounded-md border border-dashed px-3 py-2 text-xs">
           <Lock className="size-3.5" />
-          本场已创建，题目顺序与内容已锁定。结束后可再次编辑。
+          本场已开始，题目顺序与内容已锁定。结束后可再次编辑。
         </div>
       )}
 

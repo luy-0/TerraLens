@@ -29,7 +29,7 @@ export function JoinRoomCard({
       return;
     }
     if (trimmed.length > 20) {
-      setError("昵称最多 16 个字符。");
+      setError("昵称最多 20 个字符。");
       return;
     }
     setJoining(true);

@@ -3,16 +3,19 @@ import {
   ArrowUpRight,
   Check,
   Clock3,
+  EyeOff,
   Loader2,
   MapPin,
   PencilLine,
   Send,
+  Timer,
   WifiOff,
 } from "lucide-react";
 
 import { InlineNotice } from "@/components/app/form-error";
 import { AnswerCountdown } from "@/components/room/countdown";
 import { ImagePanel } from "@/components/room/image-panel";
+import { PrepPanel } from "@/components/room/prep-panel";
 import { LocationPicker } from "@/components/map/location-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,6 +29,8 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { useCountdown } from "@/hooks/use-countdown";
+import { usePreloadImage } from "@/hooks/use-preload-image";
+import { useQuestionReveal } from "@/hooks/use-question-reveal";
 import type { ConnectionState } from "@/hooks/use-room-live";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/api/errors";
@@ -68,6 +73,11 @@ export function PlayerQuestionView({
     view.serverTime,
     true,
   );
+  // 统一揭题：准备期（questionStartedAt 之前）隐藏图片 / 题干 / 地图操作。
+  const reveal = useQuestionReveal(question?.revealAt ?? null, Boolean(question));
+  const preparing = reveal.preparing;
+  // 完整视图在准备期已下发图片 URL 与题干，这里提前下载，避免揭题黑屏。
+  usePreloadImage(question?.imageUrl);
 
   useEffect(() => {
     setSelected(view.myAnswer?.coordinates ?? null);
@@ -83,7 +93,7 @@ export function PlayerQuestionView({
       <div className="mx-auto max-w-xl px-4 py-16">
         <InlineNotice tone="warning">
           <span className="col-start-2">
-            题目正在加载。如果长时间没有显示，请刷新或等待主持人同步。
+            题目正在加载。如果长时间没有显示，请刷新页面。
           </span>
         </InlineNotice>
       </div>
@@ -92,7 +102,7 @@ export function PlayerQuestionView({
 
   const submitted = view.myAnswer?.coordinates ?? null;
   const unchanged = sameCoordinates(selected, submitted);
-  const canPick = !expired;
+  const canPick = !expired && !preparing;
   const canSubmit =
     Boolean(selected) && canPick && !submitting && !(submitted && unchanged);
   const disconnected = connection === "offline" || connection === "reconnecting";
@@ -131,15 +141,17 @@ export function PlayerQuestionView({
     }
   };
 
-  const buttonLabel = expired
-    ? "本题已结束"
-    : submitting
-      ? "提交中"
-      : submitted && unchanged
-        ? "已提交"
-        : submitted
-          ? "更新答案"
-          : "确认提交";
+  const buttonLabel = preparing
+    ? "准备中"
+    : expired
+      ? "本题已结束"
+      : submitting
+        ? "提交中"
+        : submitted && unchanged
+          ? "已提交"
+          : submitted
+            ? "更新答案"
+            : "确认提交";
 
   return (
     <div className="mx-auto w-full max-w-5xl px-3 pt-3 pb-32 sm:px-6 sm:pt-5">
@@ -148,29 +160,40 @@ export function PlayerQuestionView({
           <WifiOff className="mt-0.5 size-4" />
           <span className="col-start-2 text-xs leading-relaxed">
             {connection === "offline"
-              ? "网络已断开。答案无法提交，恢复后会自动重连并读取完整进度。"
-              : "连接波动，正在通过轮询补齐状态。已提交的答案以服务端为准。"}
+              ? "网络已断开，答案暂时无法提交。恢复连接后会自动同步最新进度。"
+              : "连接波动，正在恢复同步。已提交的答案不会丢失。"}
           </span>
         </InlineNotice>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
         <div className="space-y-3">
-          <ImagePanel
-            src={question.imageUrl}
-            alt={`第 ${question.index} 题图片`}
-            className="h-[34vh] min-h-52 lg:h-[54vh]"
-          />
+          {preparing ? (
+            <PrepPanel
+              testId="player-prep-image"
+              seconds={reveal.secondsUntilReveal}
+              hint="图片将在统一揭题后出现"
+              className="h-[34vh] min-h-52 lg:h-[54vh]"
+            />
+          ) : (
+            <ImagePanel
+              src={question.imageUrl}
+              alt={`第 ${question.index} 题图片`}
+              className="h-[34vh] min-h-52 lg:h-[54vh]"
+            />
+          )}
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-muted-foreground text-xs">
                 第 {question.index} / {question.total} 题
               </span>
-              <Badge variant={expired ? "muted" : "success"}>
-                {expired ? "等待结果" : "答题中"}
+              <Badge
+                variant={preparing ? "muted" : expired ? "muted" : "success"}
+              >
+                {preparing ? "准备中" : expired ? "等待结果" : "答题中"}
               </Badge>
             </div>
-            {question.description && (
+            {!preparing && question.description && (
               <p className="mt-2 text-sm leading-relaxed">
                 {question.description}
               </p>
@@ -179,44 +202,68 @@ export function PlayerQuestionView({
         </div>
 
         <div className="space-y-3">
-          <div className="bg-card rounded-lg border px-3 py-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-                <Clock3 className="size-3.5" />
-                作答倒计时
-              </span>
-              <span className="text-muted-foreground text-[11px]">
-                以服务端时间为准
-              </span>
-            </div>
-            <AnswerCountdown
-              deadlineAt={question.deadlineAt}
-              serverTime={view.serverTime}
-              totalSeconds={view.session.answerSeconds}
-              className="mt-2"
-            />
-            {seconds !== null && seconds <= 10 && !expired && (
-              <p className="text-destructive mt-2 text-[11px]">
-                最后 {seconds} 秒，请尽快确认。
+          {preparing ? (
+            <div
+              data-testid="player-prep-notice"
+              className="bg-card rounded-lg border px-3 py-3"
+            >
+              <p className="flex items-center gap-1.5 text-sm font-medium">
+                <Timer className="size-4" />
+                本题将在 {reveal.secondsUntilReveal} 秒后揭题
               </p>
-            )}
-          </div>
+              <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+                所有屏幕在同一时刻揭题；作答时长从揭题时刻开始计算。
+              </p>
+            </div>
+          ) : (
+            <div className="bg-card rounded-lg border px-3 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
+                  <Clock3 className="size-3.5" />
+                  作答倒计时
+                </span>
+                <span className="text-muted-foreground text-[11px]">
+                  倒计时结束即锁定答案
+                </span>
+              </div>
+              <AnswerCountdown
+                deadlineAt={question.deadlineAt}
+                serverTime={view.serverTime}
+                totalSeconds={view.session.answerSeconds}
+                className="mt-2"
+              />
+              {seconds !== null && seconds <= 10 && !expired && (
+                <p className="text-destructive mt-2 text-[11px]">
+                  最后 {seconds} 秒，请尽快确认。
+                </p>
+              )}
+            </div>
+          )}
 
-          <LocationPicker
-            value={selected}
-            onChange={canPick ? setSelected : undefined}
-            disabled={!canPick}
-            className="h-[44vh] min-h-64 lg:h-[44vh]"
-            hint={
-              expired
-                ? "本题已结束，等待主持人公布结果"
-                : submitted
-                  ? "拖动标记修正位置，再点击“更新答案”"
-                  : "点击地图放置你认为的位置，可拖动微调"
-            }
-          />
+          {preparing ? (
+            <PrepPanel
+              testId="player-prep-map"
+              seconds={reveal.secondsUntilReveal}
+              hint="地图选点在揭题后开放"
+              className="h-[44vh] min-h-64 lg:h-[44vh]"
+            />
+          ) : (
+            <LocationPicker
+              value={selected}
+              onChange={canPick ? setSelected : undefined}
+              disabled={!canPick}
+              className="h-[44vh] min-h-64 lg:h-[44vh]"
+              hint={
+                expired
+                  ? "本题已结束，等待主持人公布结果"
+                  : submitted
+                    ? "拖动标记修正位置，再点击“更新答案”"
+                    : "点击地图放置你认为的位置，可拖动微调"
+              }
+            />
+          )}
 
-          {submitted && (
+          {!preparing && submitted && (
             <InlineNotice tone="success" className="py-2.5">
               <Check className="mt-0.5 size-4" />
               <div className="col-start-2">
@@ -231,7 +278,7 @@ export function PlayerQuestionView({
             </InlineNotice>
           )}
 
-          {expired && !submitted && (
+          {expired && !preparing && !submitted && (
             <InlineNotice tone="warning" className="py-2.5">
               <span className="col-start-2 text-xs">
                 本题计时已结束，未提交的答案按 0 分计。等待结果。
@@ -245,8 +292,14 @@ export function PlayerQuestionView({
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:px-6">
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 text-xs">
-              <MapPin className="text-muted-foreground size-3.5" />
-              {selected ? (
+              {preparing ? (
+                <EyeOff className="text-muted-foreground size-3.5" />
+              ) : (
+                <MapPin className="text-muted-foreground size-3.5" />
+              )}
+              {preparing ? (
+                <span className="text-muted-foreground">题目即将揭题</span>
+              ) : selected ? (
                 <span
                   className="font-mono"
                   data-testid="player-selected-coordinate"
@@ -258,11 +311,13 @@ export function PlayerQuestionView({
               )}
             </p>
             <p className="text-muted-foreground mt-0.5 text-[11px]">
-              {expired
-                ? "本题已结束，答案不可再修改。"
-                : submitted
-                  ? "以最后一次成功提交为准。"
-                  : "点击地图选点，确认后提交。"}
+              {preparing
+                ? "揭题后才能选点，准备倒计时结束后自动展示题目。"
+                : expired
+                  ? "本题已结束，答案不可再修改。"
+                  : submitted
+                    ? "以最后一次成功提交为准。"
+                    : "点击地图选点，确认后提交。"}
             </p>
           </div>
           <Button
@@ -271,7 +326,9 @@ export function PlayerQuestionView({
             onClick={openConfirm}
             disabled={!canSubmit}
           >
-            {submitting ? (
+            {preparing ? (
+              <EyeOff />
+            ) : submitting ? (
               <Loader2 className="animate-spin" />
             ) : submitted && unchanged ? (
               <Check />
@@ -281,7 +338,9 @@ export function PlayerQuestionView({
               <Send />
             )}
             {buttonLabel}
-            {!expired && !(submitted && unchanged) && <ArrowUpRight />}
+            {!preparing && !expired && !(submitted && unchanged) && (
+              <ArrowUpRight />
+            )}
           </Button>
         </div>
       </div>

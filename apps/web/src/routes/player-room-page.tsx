@@ -154,7 +154,7 @@ export function PlayerRoomPage() {
       return;
     }
     if (trimmed.length > 20) {
-      setNicknameError("昵称最多 16 个字符。");
+      setNicknameError("昵称最多 20 个字符。");
       return;
     }
     setNicknameSaving(true);
@@ -260,7 +260,7 @@ function PlayerWaitingView({ view }: { view: PlayerLiveView }) {
           </div>
           <p className="text-muted-foreground mt-3 text-sm">
             <strong className="text-foreground">{view.me.nickname}</strong>
-            ，本页会自动同步开始时间与当前题目。
+            ，本页会自动更新比赛进度。
           </p>
           <div className="text-muted-foreground mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs">
             <span className="flex items-center gap-1">
@@ -337,7 +337,7 @@ function PlayerResultView({
         result={view.result}
         imageUrl={view.result.imageUrl}
         myPlayerId={view.me.id}
-        compact={false}
+        layout="player"
       />
 
       <div className="border-border/80 bg-card mt-4 flex items-start gap-2 rounded-lg border px-3 py-3 text-xs leading-relaxed">
@@ -376,7 +376,7 @@ function PlayerFinishedView({ view }: { view: PlayerLiveView }) {
             <div>
               <p className="text-sm font-medium">本场已结束</p>
               <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
-                主持人再开一赛时，本页会出现重新加入入口；房间号保持不变。
+                主持人再开一赛时，用同一房间号重新加入即可。
               </p>
             </div>
             <Button asChild variant="outline" size="sm">
@@ -417,8 +417,7 @@ function WaitingForOpen({
                 {message}
               </p>
               <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
-                如果主持人已经创建赛次，请刷新页面。浏览器身份会保留，
-                开放后可直接从当前阶段加入。
+                如果主持人已经开放本场，请刷新页面；开放后可直接从当前阶段加入。
               </p>
             </div>
             <div className="flex flex-col gap-2">
@@ -460,7 +459,7 @@ function HostCannotPlay({
                 {message}
               </p>
               <p className="text-muted-foreground mt-2 text-[11px] leading-relaxed">
-                管理权限只对当前房间生效。换一个浏览器可玩家参与；同一浏览器仍可在其他房间作为玩家加入。
+                主持人身份不能同时作为玩家参与本房间。换一个浏览器即可作为玩家加入。
               </p>
             </div>
             <Button asChild>
