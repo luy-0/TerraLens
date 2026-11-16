@@ -129,6 +129,25 @@ export const AdminLoginResponseSchema = Type.Object(
   { $id: 'AdminLoginResponse', additionalProperties: false },
 );
 
+export const AdminManagementKeyResponseSchema = Type.Object(
+  {
+    managementKey: Type.Union(
+      [
+        Type.String({
+          minLength: 20,
+          description: '该房间管理 Key 原值，仅返回给该房间的有效管理会话。',
+        }),
+        Type.Null(),
+      ],
+      {
+        description:
+          '旧房间只保存摘要时返回 null；用户需在该房间用已保存的 Key 验证一次以补录原值。',
+      },
+    ),
+  },
+  { $id: 'AdminManagementKeyResponse', additionalProperties: false },
+);
+
 export const AdminKeyRecoveryRequestSchema = Type.Object(
   {
     managementKey: Type.String({
@@ -178,6 +197,9 @@ export type CreateRoomRequest = Static<typeof CreateRoomRequestSchema>;
 export type CreateRoomResponse = Static<typeof CreateRoomResponseSchema>;
 export type AdminLoginRequest = Static<typeof AdminLoginRequestSchema>;
 export type AdminLoginResponse = Static<typeof AdminLoginResponseSchema>;
+export type AdminManagementKeyResponse = Static<
+  typeof AdminManagementKeyResponseSchema
+>;
 export type AdminKeyRecoveryRequest = Static<typeof AdminKeyRecoveryRequestSchema>;
 export type AdminKeyRecoveryNavigation = Static<typeof AdminKeyRecoveryNavigationSchema>;
 export type AdminKeyRecoveryResponse = Static<typeof AdminKeyRecoveryResponseSchema>;

@@ -159,6 +159,7 @@ describe('SSE room-state notifications', () => {
         expect(serialized).not.toMatch(
           /"answer"|"lat"|"lng"|"nickname"|"locationName"/,
         );
+        expect(serialized).not.toContain(fixture.managementKey);
       }
 
       await sse.close();

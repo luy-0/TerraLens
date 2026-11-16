@@ -53,6 +53,10 @@ export interface TerraLensApi {
   createRoom(): Promise<CreateRoomResult>;
   /** 只用管理 Key 恢复；服务端返回 Key 所属房间与导航路径。 */
   recoverManagementSession(managementKey: string): Promise<ManagementRecovery>;
+  /** 读取当前房间的管理 Key 原值；旧房间未补录时返回 null。 */
+  getManagementKey(code: string): Promise<string | null>;
+  /** 房间级验证一次管理 Key；旧房间成功时服务端会补录原值。 */
+  verifyRoomManagementKey(code: string, managementKey: string): Promise<void>;
   getManagedRoom(code: string): Promise<Room>;
   updateSettings(code: string, settings: RoomSettings): Promise<RoomSettings>;
   reorderQuestions(code: string, questionIds: string[]): Promise<string[]>;

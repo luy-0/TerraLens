@@ -1,6 +1,6 @@
 # TerraLens MVP 核心验收清单
 
-- 更新：2026-11-14（测试冻结收尾）。
+- 更新：2026-11-16（追加第 16 节；第 1–15 节为历史记录，保持原样）。
 - 状态口径：**通过（自动化）**、**部分通过**、**未覆盖（现场建议）**。不以“未执行”笼统代替边界说明。
 - 用户停止测试后的冻结状态：E2E 代码完整保留；最新前端复制弹窗与实时同步可靠性修复**已落盘但本轮未回归**，不写成通过，也不写成当前确定仍存在。
 
@@ -22,7 +22,7 @@
 
 | ID | 状态 | 证据 / 未覆盖边界 |
 | --- | --- | --- |
-| A-01 | 部分通过 | `auth.test.ts` + core E2E 创建房间；六位码/一次性 Key/无全局管理员。未独立注入前导零与并发碰撞场景。 |
+| A-01 | 部分通过 | `auth.test.ts` + core E2E 创建房间；六位码、Key 原值可在管理页再次查看、无全局管理员。未独立注入前导零与并发碰撞场景。 |
 | A-02 | 通过（后端） | `auth.test.ts`、`admin-key-recovery.test.ts`、E2E `admin-key-recovery.spec.ts` 仅 Key 恢复 + Key 换浏览器恢复、QR/URL/存储不含 Key；同房间 host 禁玩与跨房间玩家由 HTTP 后端测试覆盖；浏览器未单独重演 host 跨房。 |
 | A-03 | 通过 | `auth.test.ts` 30 天 Cookie、名单；core E2E 3 个独立玩家 context 加入；中途加入由后端测试。 |
 | A-04 | 通过 | `game-flow.test.ts` 单未结束赛次/多赛次；core E2E 再开赛第 2 场与第 1 场历史保留。 |
@@ -47,7 +47,7 @@
 | E-03 | 部分通过 | core E2E 提交 A→修改→刷新得到新坐标；offline/online 恢复第 2 题；多标签、时钟偏移、断网跨截止未浏览器重演。 |
 | E-04 | 部分通过 | core E2E 经 LAN IP、真实 `/map-tiles` 200、无 3650 直连、地图 canvas 可见并截图；实体手机与 WGS84 地标目视校准为现场建议。 |
 | E-05 | 部分通过 | core E2E 2 个手机视口 + 1920 主持、QR SVG 可见、旁边分享链接与房间号一致且不含 Key；未真实解码 QR，实体手机扫码/现场投影未覆盖；复制弹窗未回归。 |
-| F-01 | 通过 | `auth.test.ts`、`pm-image-access`、`game-flow.test.ts`：Key 摘要、服务端鉴权、玩家越权拒绝、排名排除 host。 |
+| F-01 | 通过 | `auth.test.ts`、`admin-key-recovery.test.ts`、`pm-image-access`、`game-flow.test.ts`：Key 原值 / 旧摘要兼容、服务端鉴权、玩家越权拒绝、排名排除 host。 |
 | F-02 | 部分通过 | 后端 no-store/图片授权；E2E Key 不进入 URL/QR；未自动 grep 全量运行日志、未系统检查浏览器存储。 |
 | F-03 | 通过 | `production-static.test.ts` + core E2E 生产构建/深链/API 404/图片/SSE。 |
 | F-04 | 部分通过 | `production-static.test.ts` + `sse.test.ts` + core E2E 真实瓦片；反向代理 SSE 缓冲未在本轮验证。 |
@@ -373,3 +373,45 @@
 | `/admin` | 404（预期） |
 | MapTiler | 未启动、未重启、未改动 |
 | 未运行 | 新后端 suite、`pnpm test:e2e` 及任何新增测试 |
+
+## 16. 2026-11-16 管理 Key 原值查看 + 首页 chips 删除：PM 窄审查修复与最终验证
+
+- 口径：本节为独立追加记录，不回写第 1–15 节历史结论（含历史部署记录）；本记录随 feature commit 提交，未 push。
+- 状态：**部分通过（本轮自动化验证全部通过；E2E 未运行、生产未更新、未部署）**，不等于已上线。
+
+### 16.1 本轮修复与要求确认
+
+- PM 指出的弹窗异步竞态已修复：`apps/web/src/components/room/management-key-dialog.tsx` 增加当前 open / code / 加载代次与验证请求代次，关闭、换房、重试或卸载都会失效在途结果；`verifyKey` / `loadKey` 的 await 之后及 `catch` / `finally` 只接受当前代次，旧房间的延迟回包不会写回旧 Key 或覆盖新房间标签。复制成功反馈的 timer 在关闭、换房、重试、卸载和再次复制时清理。
+- 新增 `management-key-dialog.test.tsx`：验证挂起时切换房间，旧验证回包不得污染当前房间；定向把 submit 代际判断移除后该测试失败（`loadsForOldRoom` 期望 1 实得 2，exit 1），恢复后 4/4 通过。
+- 其余最终要求已落盘并核查：
+  - 创建 / 复制房间写入 `management_key` 原值、`management_key_hash = ''`。
+  - 旧摘要房间的两条登录路径（全局 `POST /api/admin/session` 与按房间 `POST /api/rooms/:joinCode/admin/session`）在原 Key 验证成功后补录原值并清空 legacy 摘要；错误 Key 401 且字段不变。
+  - `GET /api/rooms/:joinCode/admin/key` 仅本房间管理会话可读、`Cache-Control: no-store`；匿名 / 玩家 401、其他房间管理会话 403、旧房间未补录时返回 `managementKey: null`。
+  - 新房间原值唯一；旧摘要唯一索引改为 `WHERE management_key_hash <> ''` 的部分索引；玩家 / 管理会话 token 仍只保存 SHA-256 摘要，未改动。
+  - 管理页“房主”按钮可打开 Key 弹窗，支持展示 / 显隐 / 复制 / 旧房间补录；首页四个 FeatureChip 及失效 import / helper 已删除，创建 / 复制文案不再声称 Key 只显示一次。
+  - 产品、数据模型、技术设计、API、ADR 与 JSON Schema 已同步用户“原值保存、旧摘要一次性兼容”的决定；本轮清理了验收表中残留的“一次性 Key”表述，并修正身份 ADR 中仅适用于旧实现的 SHA-256 说明。
+- 迁移证据：`migration-management-key.test.ts` 使用 0000–0003 构造真实旧 schema，插入 rooms / players / player_sessions / admin_sessions / image_assets / questions / game_sessions / submissions / idempotency_keys 关联行后执行 0004；逐表计数不变、`PRAGMA foreign_key_check` 为空、旧行原值仍为 `NULL` 且摘要保留、两个新房间可并存空摘要。不是空库迁移。
+
+### 16.2 本轮命令真实结果
+
+日志目录：`<LOCAL_TEMP_PATH>`。
+
+| 命令 | 真实 exit | 结果 |
+| --- | --- | --- |
+| `pnpm build:contracts` | 0 | contracts 构建通过（`01-build-contracts.log`） |
+| `pnpm schemas` | 0 | 生成 55 个 JSON Schema，含新增 `AdminManagementKeyResponse.json`（`02-schemas.log`） |
+| `pnpm typecheck` | 0 | contracts + web + server（含测试 tsconfig）通过（`13-typecheck-final.log`） |
+| `pnpm test:server` | 0 | **16 files / 77 tests passed**，含迁移与 legacy null 断言（`08-test-server-final.log`） |
+| `pnpm test:web` | 0 | **10 files / 54 tests passed**，含 Key 弹窗 4 项与首页 chips 删除（`12-test-web-final.log`） |
+| `pnpm db:check` | 0 | `Everything's fine`（`06-db-check.log`） |
+| `pnpm build` | 0 | contracts → web → server 生产构建通过（`14-build-final.log`） |
+| `git diff --check` | 0 | 无空白错误（提交前终端结果） |
+| 定向竞态变异 | 1（预期失败） | 去掉 submit 代际判断后新测试失败（`09a-race-mutation.log`） |
+| 恢复后定向 web 测试 | 0 | 4/4 passed（`10-dialog-final.log`） |
+
+### 16.3 未运行边界
+
+- 本轮**未运行** `pnpm test:e2e` / 任何 Playwright 浏览器流程；弹窗关闭 / 换房、旧房间补录、复制与显隐的浏览器真实交互未在本轮回归，只有 jsdom 单测与后端集成测试。
+- 本轮**未部署、未重启或修改生产 3000 服务**，未对生产库 / uploads 做任何写入或读取验证；生产仍保持上一阶段版本。
+- MapTiler / 部署基础设施未启动、未重启、未改动；未 push，未创建生产房间或测试数据。
+- 实体手机扫码、现场投影仪与跨设备肉眼校准仍未覆盖，不因本轮自动化通过而改变。

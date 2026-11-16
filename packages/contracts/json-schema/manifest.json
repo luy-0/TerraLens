@@ -25,6 +25,7 @@
     "CreateRoomResponse.json",
     "AdminLoginRequest.json",
     "AdminLoginResponse.json",
+    "AdminManagementKeyResponse.json",
     "AdminKeyRecoveryRequest.json",
     "AdminKeyRecoveryNavigation.json",
     "AdminKeyRecoveryResponse.json",

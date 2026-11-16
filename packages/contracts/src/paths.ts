@@ -21,12 +21,15 @@ export const API_PATHS = {
 
   player: '/api/player',
 
-  /** 全局管理 Key 恢复：只提交 Key，由服务端摘要查找所属房间。 */
+  /** 全局管理 Key 恢复：只提交 Key，由服务端按原值（旧行回退摘要）查找所属房间。 */
   adminSession: '/api/admin/session',
 
   rooms: '/api/rooms',
   room: (joinCode: string) => `/api/rooms/${enc(joinCode)}`,
   roomAdmin: (joinCode: string) => `/api/rooms/${enc(joinCode)}/admin`,
+  /** 房间管理会话读取本房间管理 Key 原值；旧房间未补录时返回 null。 */
+  roomAdminKey: (joinCode: string) =>
+    `/api/rooms/${enc(joinCode)}/admin/key`,
   /** 旧版按房间管理登录，仅为兼容保留；新前端使用 `adminSession`。 */
   roomAdminSession: (joinCode: string) =>
     `/api/rooms/${enc(joinCode)}/admin/session`,

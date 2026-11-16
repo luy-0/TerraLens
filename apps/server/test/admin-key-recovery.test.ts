@@ -59,13 +59,14 @@ describe('admin key-only recovery', () => {
     expect(cookieHeader.toLowerCase()).not.toContain('secure');
     expect(client.cookie('tl_admin')).toBeTruthy();
 
-    // 只存摘要：数据库不出现明文 Key。
+    // Key 按用户明确决定以原值保存，新房间不再计算摘要。
     const row = test.db.db
       .select()
       .from(rooms)
       .where(eq(rooms.joinCode, created.room.joinCode))
       .get();
-    expect(row?.managementKeyHash).toBe(hashSecret(created.managementKey));
+    expect(row?.managementKey).toBe(created.managementKey);
+    expect(row?.managementKeyHash).toBe('');
 
     const admin = await client.request(
       'GET',
@@ -165,6 +166,156 @@ describe('admin key-only recovery', () => {
     expect(errorOf(manageA).code).toBe('admin_required');
   });
 
+  it('returns the plaintext key only to the room admin with no-store', async () => {
+    const creator = new TestClient(test.app);
+    const created = await createRoom(creator);
+    const code = created.room.joinCode;
+
+    const own = await creator.request(
+      'GET',
+      `/api/rooms/${code}/admin/key`,
+    );
+    expect(own.status).toBe(200);
+    expect((own.data as { managementKey: string }).managementKey).toBe(
+      created.managementKey,
+    );
+    expect(String(own.headers['cache-control'])).toContain('no-store');
+
+    const anonymous = new TestClient(test.app);
+    const anonymousRead = await anonymous.request(
+      'GET',
+      `/api/rooms/${code}/admin/key`,
+    );
+    expect(anonymousRead.status).toBe(401);
+    expect(errorOf(anonymousRead).code).toBe('admin_required');
+
+    const player = await createPlayerClient(test.app, '普通玩家');
+    const playerRead = await player.client.request(
+      'GET',
+      `/api/rooms/${code}/admin/key`,
+    );
+    expect(playerRead.status).toBe(401);
+    expect(errorOf(playerRead).code).toBe('admin_required');
+
+    const otherHost = new TestClient(test.app);
+    await createRoom(otherHost);
+    const crossRead = await otherHost.request(
+      'GET',
+      `/api/rooms/${code}/admin/key`,
+    );
+    expect(crossRead.status).toBe(403);
+    expect(errorOf(crossRead).code).toBe('admin_required');
+
+    // 公开房间信息不包含管理 Key。
+    const publicInfo = await anonymous.request('GET', `/api/rooms/${code}`);
+    expect(publicInfo.status).toBe(200);
+    expect(publicInfo.raw.toString()).not.toContain(created.managementKey);
+  });
+
+  it('recovers a legacy hash-only room globally and backfills the plaintext key', async () => {
+    const creator = new TestClient(test.app);
+    const created = await createRoom(creator);
+    const legacyKey = 'legacy-global-management-key-for-test';
+    await markRoomLegacy(test, created.room.joinCode, legacyKey);
+
+    const client = new TestClient(test.app);
+    const wrong = await client.request(
+      'POST',
+      '/api/admin/session',
+      { json: { managementKey: 'x'.repeat(43) } },
+    );
+    expect(wrong.status).toBe(401);
+    expect(wrong.headers['set-cookie']).toBeUndefined();
+    const untouched = await roomRow(test, created.room.joinCode);
+    expect(untouched?.managementKey).toBeNull();
+    expect(untouched?.managementKeyHash).toBe(hashSecret(legacyKey));
+
+    const recovered = await client.request(
+      'POST',
+      '/api/admin/session',
+      { json: { managementKey: legacyKey } },
+    );
+    expect(recovered.status).toBe(200);
+    const adopted = await roomRow(test, created.room.joinCode);
+    expect(adopted?.managementKey).toBe(legacyKey);
+    expect(adopted?.managementKeyHash).toBe('');
+
+    const keyResponse = await client.request(
+      'GET',
+      `/api/rooms/${created.room.joinCode}/admin/key`,
+    );
+    expect(keyResponse.status).toBe(200);
+    expect((keyResponse.data as { managementKey: string }).managementKey).toBe(
+      legacyKey,
+    );
+  });
+
+  it('verifies a legacy room key by join code and only then shows it', async () => {
+    const creator = new TestClient(test.app);
+    const created = await createRoom(creator);
+    const legacyKey = 'legacy-room-login-management-key-test';
+    await markRoomLegacy(test, created.room.joinCode, legacyKey);
+
+    // 旧行未补录时，本房间管理会话只能拿到 null，不能伪造或回显摘要。
+    const beforeVerify = await creator.request(
+      'GET',
+      `/api/rooms/${created.room.joinCode}/admin/key`,
+    );
+    expect(beforeVerify.status).toBe(200);
+    expect(
+      (beforeVerify.data as { managementKey: string | null }).managementKey,
+    ).toBeNull();
+
+    const client = new TestClient(test.app);
+    const wrong = await client.request(
+      'POST',
+      `/api/rooms/${created.room.joinCode}/admin/session`,
+      { json: { managementKey: 'x'.repeat(43) } },
+    );
+    expect(wrong.status).toBe(401);
+    expect(errorOf(wrong).code).toBe('invalid_credentials');
+    const untouched = await roomRow(test, created.room.joinCode);
+    expect(untouched?.managementKey).toBeNull();
+    expect(untouched?.managementKeyHash).toBe(hashSecret(legacyKey));
+
+    const login = await client.request(
+      'POST',
+      `/api/rooms/${created.room.joinCode}/admin/session`,
+      { json: { managementKey: legacyKey } },
+    );
+    expect(login.status).toBe(200);
+    const adopted = await roomRow(test, created.room.joinCode);
+    expect(adopted?.managementKey).toBe(legacyKey);
+    expect(adopted?.managementKeyHash).toBe('');
+
+    const keyResponse = await client.request(
+      'GET',
+      `/api/rooms/${created.room.joinCode}/admin/key`,
+    );
+    expect(keyResponse.status).toBe(200);
+    expect((keyResponse.data as { managementKey: string }).managementKey).toBe(
+      legacyKey,
+    );
+  });
+
+  it('stores a fresh plaintext key for copied rooms', async () => {
+    const creator = new TestClient(test.app);
+    const created = await createRoom(creator);
+    const copied = await creator.request(
+      'POST',
+      `/api/rooms/${created.room.joinCode}/copy`,
+    );
+    expect(copied.status).toBe(201);
+    const body = copied.data as {
+      room: { joinCode: string };
+      managementKey: string;
+    };
+    expect(body.managementKey).not.toBe(created.managementKey);
+    const copiedRow = await roomRow(test, body.room.joinCode);
+    expect(copiedRow?.managementKey).toBe(body.managementKey);
+    expect(copiedRow?.managementKeyHash).toBe('');
+  });
+
   it('removes the same browser player from the active roster when recovering', async () => {
     const fixture = await setupRoom(test.app, { questionCount: 1 });
     const session = await createSession(fixture.host, fixture.joinCode);
@@ -202,3 +353,19 @@ describe('admin key-only recovery', () => {
     expect(session.id).toBeTruthy();
   });
 });
+
+async function markRoomLegacy(test: TestApp, joinCode: string, key: string) {
+  test.db.db
+    .update(rooms)
+    .set({ managementKey: null, managementKeyHash: hashSecret(key) })
+    .where(eq(rooms.joinCode, joinCode))
+    .run();
+}
+
+async function roomRow(test: TestApp, joinCode: string) {
+  return test.db.db
+    .select()
+    .from(rooms)
+    .where(eq(rooms.joinCode, joinCode))
+    .get();
+}

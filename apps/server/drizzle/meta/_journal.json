@@ -29,6 +29,13 @@
       "when": 1794880000000,
       "tag": "0003_drop_settings_question_count",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1794880000001,
+      "tag": "0004_lethal_black_bolt",
+      "breakpoints": true
     }
   ]
 }

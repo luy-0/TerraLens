@@ -1,5 +1,7 @@
 import type {
   AdminKeyRecoveryResponse,
+  AdminLoginResponse,
+  AdminManagementKeyResponse,
   AnswerResult,
   CreateQuestionRequest,
   CreateRoomRequest,
@@ -503,6 +505,20 @@ export const httpApi: TerraLensApi = {
       code: response.navigation.joinCode,
       managePath: response.navigation.managePath,
     };
+  },
+
+  async getManagementKey(code) {
+    const response = await request<AdminManagementKeyResponse>(
+      API_PATHS.roomAdminKey(code),
+    );
+    return response.managementKey;
+  },
+
+  async verifyRoomManagementKey(code, managementKey) {
+    await request<AdminLoginResponse>(API_PATHS.roomAdminSession(code), {
+      method: "POST",
+      json: { managementKey },
+    });
   },
 
   async getManagedRoom(code) {

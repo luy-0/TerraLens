@@ -57,7 +57,7 @@ describe('identity, admin sessions and permissions', () => {
     expect((admin.data as { activeSessionId: unknown }).activeSessionId).toBeNull();
   });
 
-  it('stores only a digest of the management key', async () => {
+  it('stores the management key as plaintext and no digest for new rooms', async () => {
     const host = new TestClient(test.app);
     const created = await createRoom(host);
     const row = test.db.db
@@ -65,9 +65,9 @@ describe('identity, admin sessions and permissions', () => {
       .from(rooms)
       .where(eq(rooms.joinCode, created.room.joinCode))
       .get();
-    expect(row?.managementKeyHash).not.toBe(created.managementKey);
-    expect(row?.managementKeyHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(row?.managementKeyHash).toBe(hashSecret(created.managementKey));
+    expect(row?.managementKey).toBe(created.managementKey);
+    expect(row?.managementKeyHash).toBe('');
+    expect(row?.managementKeyHash).not.toBe(hashSecret(created.managementKey));
   });
 
   it('rejects wrong keys and unknown rooms without leaking existence', async () => {

@@ -41,6 +41,15 @@ export const rooms = sqliteTable(
   {
     id: text('id').primaryKey(),
     joinCode: text('join_code').notNull().unique(),
+    /**
+     * 房间管理 Key 原值。产品决定不做强保密：主持人在管理页可再次查看与复制，
+     * 因此按原值保存（唯一）。旧库只有摘要的房间此列为 null，验证成功后补录。
+     */
+    managementKey: text('management_key'),
+    /**
+     * 历史兼容：旧库只保存 Key 的 SHA-256 摘要。新房间写空串，不保存摘要；
+     * 旧行验证成功后补录原值并清空为 ''。
+     */
     managementKeyHash: text('management_key_hash').notNull(),
     settingsJson: text('settings_json', { mode: 'json' })
       .$type<RoomSettings>()
@@ -53,7 +62,14 @@ export const rooms = sqliteTable(
   },
   (table) => [
     check('rooms_join_code_check', sql`length(${table.joinCode}) = 6`),
-    uniqueIndex('rooms_management_key_hash_unique').on(table.managementKeyHash),
+    uniqueIndex('rooms_management_key_unique').on(table.managementKey),
+    /**
+     * 旧摘要唯一索引改为部分索引：新房间统一存空串，不能被唯一约束挡住；
+     * 只有仍带 legacy 摘要的历史行参与唯一性检查。
+     */
+    uniqueIndex('rooms_management_key_hash_unique')
+      .on(table.managementKeyHash)
+      .where(sql`${table.managementKeyHash} <> ''`),
   ],
 );
 

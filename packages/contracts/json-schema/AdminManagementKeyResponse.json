@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "AdminManagementKeyResponse",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "managementKey"
+  ],
+  "properties": {
+    "managementKey": {
+      "description": "旧房间只保存摘要时返回 null；用户需在该房间用已保存的 Key 验证一次以补录原值。",
+      "anyOf": [
+        {
+          "minLength": 20,
+          "description": "该房间管理 Key 原值，仅返回给该房间的有效管理会话。",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+}

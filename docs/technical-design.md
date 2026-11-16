@@ -49,9 +49,10 @@ docs/
 任何人都可从首页创建房间，无全局管理员。系统生成随机六位数字字符串作为房间号（保留前导零、唯一）和不可猜测的管理 Key；二维码只含房间号加入链接，不含 Key。
 
 - 玩家身份：`tl_player` HttpOnly Cookie，30 天；服务端保存 token 摘要，不信任客户端玩家 ID。
-- 管理会话：`tl_admin` HttpOnly Cookie，7 天；Key 只存 SHA-256 摘要，明文只在创建 / 复制房间时返回一次；MVP 无轮换。
+- 管理会话：`tl_admin` HttpOnly Cookie，7 天；管理 Key 按原值唯一保存，可在管理页由该房间管理会话再次查看；旧数据仅有摘要时兼容验证并补录原值；MVP 无轮换。
 - 管理权限按房间生效：同房间管理 Cookie 不能加入 / 提交或进入排名；同一浏览器在**其他房间**可作为玩家。管理登录会把同浏览器玩家从当前未结束赛次移除。
-- 恢复主持人只需管理 Key：`POST /api/admin/session` 按 Key 摘要查找所属房间并签发该房间管理 Cookie，响应含导航路径；Key 只留在请求体与内存表单，不进入 URL、二维码或浏览器存储。
+- 恢复主持人只需管理 Key：`POST /api/admin/session` 先按原值查找，旧数据回退摘要验证，命中后签发该房间管理 Cookie，响应含导航路径；Key 不进入 URL、二维码或浏览器存储。
+- 查看管理 Key：`GET /api/rooms/:joinCode/admin/key` 仅允许该房间管理会话，返回 `{ managementKey: string | null }` 且 `Cache-Control: no-store`；旧房间补录前为 `null`，验证一次后显示原值。公开房间信息、SSE、链接与二维码均不含 Key。
 - 房主准备题目和设置后，创建等待赛次；一房间同时最多一个未结束赛次（SQLite 部分唯一索引）。再次开赛复用房间号和 Key，新赛次从 0 分开始，历史保留。
 
 | 当前阶段 | 触发 | 下一阶段 |

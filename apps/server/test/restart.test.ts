@@ -73,6 +73,14 @@ describe('restart recovery', () => {
       expect(row?.deadlineAt).toBeNull();
 
       const host = new TestClient(second.app, hostCookies);
+      const persistedKey = await host.request(
+        'GET',
+        `/api/rooms/${fixture.joinCode}/admin/key`,
+      );
+      expect(persistedKey.status).toBe(200);
+      expect(
+        (persistedKey.data as { managementKey: string }).managementKey,
+      ).toBe(fixture.managementKey);
       const restoredPlayer = new TestClient(second.app, playerCookies);
       const view = (await getSession(
         restoredPlayer,

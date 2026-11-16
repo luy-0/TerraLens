@@ -267,7 +267,7 @@ export interface CreateRoomResult {
 }
 
 export interface ManagementRecovery {
-  /** Key 所属房间，由服务端摘要查找后返回。 */
+  /** Key 所属房间，由服务端按原值（旧行回退摘要）查找后返回。 */
   code: string;
   /** 恢复成功后应导航到的管理页面路径。 */
   managePath: string;

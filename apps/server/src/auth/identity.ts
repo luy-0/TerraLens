@@ -13,7 +13,6 @@ import {
   type RoomRow,
 } from '../db/schema.js';
 import {
-  constantTimeEqualHex,
   hashSecret,
   newDefaultNickname,
   newEntityId,
@@ -205,10 +204,6 @@ export class IdentityService {
       })
       .run();
     return { token, expiresAt };
-  }
-
-  verifyManagementKey(room: RoomRow, managementKey: string): boolean {
-    return constantTimeEqualHex(room.managementKeyHash, hashSecret(managementKey));
   }
 
   deleteAdminSession(request: FastifyRequest): void {

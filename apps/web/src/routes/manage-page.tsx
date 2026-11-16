@@ -24,6 +24,7 @@ import {
 import { SiteHeader } from "@/components/app/site-header";
 import { InlineNotice } from "@/components/app/form-error";
 import { HostControlPanel } from "@/components/room/host-control-panel";
+import { ManagementKeyDialog } from "@/components/room/management-key-dialog";
 import { QuestionEditorDialog } from "@/components/room/question-editor-dialog";
 import { QuestionList } from "@/components/room/question-list";
 import { RoomCode } from "@/components/room/room-code";
@@ -105,6 +106,7 @@ export function ManagePage() {
   const [copying, setCopying] = useState(false);
   const [copiedRoom, setCopiedRoom] = useState<CreateRoomResult | null>(null);
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);
+  const [keyDialogOpen, setKeyDialogOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [gateKey, setGateKey] = useState("");
   const [gateError, setGateError] = useState<string | null>(null);
@@ -147,6 +149,7 @@ export function ManagePage() {
     setNotFound(false);
     setShareOpen(false);
     setCopyDialogOpen(false);
+    setKeyDialogOpen(false);
     setCopiedRoom(null);
     setEditorOpen(false);
     setEditingQuestion(null);
@@ -508,10 +511,16 @@ export function ManagePage() {
   return (
     <div className="min-h-dvh">
       <SiteHeader backTo="/" backLabel="返回首页">
-        <Badge variant="outline" className="hidden gap-1 sm:inline-flex">
-          <KeyRound className="size-3" />
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          onClick={() => setKeyDialogOpen(true)}
+          aria-label="查看房间管理 Key"
+        >
+          <KeyRound className="size-3.5" />
           房主
-        </Badge>
+        </Button>
         <Button
           variant="outline"
           size="sm"
@@ -737,7 +746,7 @@ export function ManagePage() {
                 <DialogTitle>房间已复制</DialogTitle>
                 <DialogDescription>
                   新房间有独立的六位房间号和管理 Key，题目与设置已复制。
-                  管理 Key 只显示这一次；当前浏览器的管理权限会切换到新房间。
+                  之后可在管理页右上角再次查看该 Key；当前浏览器的管理权限会切换到新房间。
                 </DialogDescription>
               </DialogHeader>
               <div className="bg-muted/40 rounded-lg border p-4 text-center">
@@ -774,6 +783,14 @@ export function ManagePage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <ManagementKeyDialog
+        open={keyDialogOpen}
+        code={room.code}
+        onOpenChange={setKeyDialogOpen}
+        loadKey={api.getManagementKey}
+        verifyKey={api.verifyRoomManagementKey}
+      />
     </div>
   );
 }

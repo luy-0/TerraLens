@@ -1,4 +1,4 @@
-import { useState, type ComponentType } from "react";
+import { useState } from "react";
 import {
   ArrowRight,
   Check,
@@ -6,7 +6,6 @@ import {
   Download,
   KeyRound,
   Loader2,
-  MapPinned,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -96,7 +95,7 @@ export function LandingPage() {
         `房间号：${created.room.code}`,
         `管理 Key：${created.managementKey}`,
         "",
-        "此 Key 用于恢复主持人权限，只显示这一次。请离线保存，不要发给玩家。",
+        "此 Key 用于恢复主持人权限，也可在管理页右上角再次查看。请离线保存，不要发给玩家。",
         "加入链接与二维码不包含此 Key。",
       ].join("\n"),
     );
@@ -125,12 +124,6 @@ export function LandingPage() {
               在同一个房间里，大屏展示景区照片，玩家用手机在地图上选点。
               每题按距离评分，房主手动推进。无需注册，打开浏览器即可加入。
             </p>
-            <div className="mt-7 flex flex-wrap gap-2">
-              <FeatureChip icon={MapPinned} text="默认 60 秒 / 题" />
-              <FeatureChip icon={ShieldCheck} text="六位房间号" />
-              <FeatureChip icon={KeyRound} text="Key 不进链接与二维码" />
-              <FeatureChip icon={Sparkles} text="同分并列" />
-            </div>
           </div>
 
           <div className="border-border/70 bg-card/60 hidden rounded-xl border p-5 lg:block">
@@ -166,7 +159,7 @@ export function LandingPage() {
                 创建房间
               </CardTitle>
               <CardDescription>
-                生成六位房间号和一次性管理 Key。创建后先准备题目，再开放给玩家。
+                生成六位房间号和管理 Key。创建后先准备题目，再开放给玩家。
               </CardDescription>
             </CardHeader>
             <CardContent className="mt-auto space-y-3">
@@ -347,8 +340,8 @@ export function LandingPage() {
               <DialogHeader>
                 <DialogTitle>房间已创建，请保存管理 Key</DialogTitle>
                 <DialogDescription>
-                  管理 Key 只显示这一次。它相当于房间的主持人凭证，
-                  不会出现在玩家链接或二维码中。
+                  管理 Key 相当于房间的主持人凭证，不会出现在玩家链接或二维码中。
+                  之后可在管理页右上角再次查看和复制。
                 </DialogDescription>
               </DialogHeader>
 
@@ -417,21 +410,6 @@ export function LandingPage() {
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-function FeatureChip({
-  icon: Icon,
-  text,
-}: {
-  icon: ComponentType<{ className?: string }>;
-  text: string;
-}) {
-  return (
-    <span className="border-border/80 bg-card/70 text-muted-foreground inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium">
-      <Icon className="text-primary size-3.5" />
-      {text}
-    </span>
   );
 }
 

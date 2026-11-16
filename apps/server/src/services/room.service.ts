@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import {
   DEFAULT_ANSWER_DURATION_SECONDS,
   DEFAULT_ROOM_SETTINGS,
@@ -20,7 +20,14 @@ import {
   type RoomRow,
 } from '../db/schema.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
-import { hashSecret, newEntityId, newJoinCode, newManagementKey } from '../lib/ids.js';
+import {
+  constantTimeEqualHex,
+  constantTimeEqualText,
+  hashSecret,
+  newEntityId,
+  newJoinCode,
+  newManagementKey,
+} from '../lib/ids.js';
 import { toIsoRequired } from '../lib/time.js';
 
 const RUNNING_PHASES = ['answering', 'question_result'] as const;
@@ -33,16 +40,71 @@ export class RoomService {
   ) {}
 
   /**
-   * 按管理 Key 明文摘要查找所属房间。Key 只用于计算摘要，不写入数据库、响应或日志。
+   * 按管理 Key 原值查找所属房间。
+   *
+   * 新房间只保存原值；旧房间只有 `management_key_hash`，因此按“原值优先、
+   * 摘要兼容”的顺序查找。只要有一种方式验证成功，就把原值补录进
+   * `management_key` 并清空 legacy 摘要；失败不改变任何数据。
    */
   findByManagementKey(managementKey: string): RoomRow | null {
-    return (
+    const direct =
       this.db
         .select()
         .from(rooms)
-        .where(eq(rooms.managementKeyHash, hashSecret(managementKey)))
-        .get() ?? null
-    );
+        .where(eq(rooms.managementKey, managementKey))
+        .get() ?? null;
+    if (direct) return direct;
+
+    const legacy =
+      this.db
+        .select()
+        .from(rooms)
+        .where(
+          and(
+            isNull(rooms.managementKey),
+            ne(rooms.managementKeyHash, ''),
+            eq(rooms.managementKeyHash, hashSecret(managementKey)),
+          ),
+        )
+        .get() ?? null;
+    if (!legacy?.managementKeyHash) return null;
+    if (!constantTimeEqualHex(legacy.managementKeyHash, hashSecret(managementKey))) {
+      return null;
+    }
+    return this.adoptLegacyManagementKey(legacy, managementKey);
+  }
+
+  /**
+   * 校验房间管理 Key，成功时返回（可能已补录原值的）房间行。
+   *
+   * 原值比较用常量时间；旧房间回退到摘要比较，成功后补录原值并清除摘要。
+   * 验证失败返回 null，不修改任何字段，也不影响已有权限判断。
+   */
+  verifyManagementKey(room: RoomRow, managementKey: string): RoomRow | null {
+    if (room.managementKey !== null) {
+      return constantTimeEqualText(room.managementKey, managementKey) ? room : null;
+    }
+    if (!room.managementKeyHash) return null;
+    if (!constantTimeEqualHex(room.managementKeyHash, hashSecret(managementKey))) {
+      return null;
+    }
+    return this.adoptLegacyManagementKey(room, managementKey);
+  }
+
+  /** 旧行验证成功后补录 Key 原值并清空 legacy 摘要（仅迁移兼容用）。 */
+  private adoptLegacyManagementKey(
+    room: RoomRow,
+    managementKey: string,
+  ): RoomRow {
+    return this.db.transaction((tx) => {
+      tx.update(rooms)
+        .set({ managementKey, managementKeyHash: '' })
+        .where(eq(rooms.id, room.id))
+        .run();
+      const updated = tx.select().from(rooms).where(eq(rooms.id, room.id)).get();
+      if (!updated) throw new Error('房间不存在');
+      return updated;
+    });
   }
 
   getByJoinCode(joinCode: string): RoomRow {
@@ -173,7 +235,6 @@ export class RoomService {
       ? this.mergeSettings(DEFAULT_ROOM_SETTINGS, patch)
       : { ...DEFAULT_ROOM_SETTINGS };
     const managementKey = newManagementKey();
-    const managementKeyHash = hashSecret(managementKey);
     const now = this.clock.now();
     const room = this.db.transaction((tx) => {
       const joinCode = this.generateUniqueJoinCode(tx);
@@ -182,7 +243,8 @@ export class RoomService {
         .values({
           id,
           joinCode,
-          managementKeyHash,
+          managementKey,
+          managementKeyHash: '',
           settingsJson: settings,
           questionIdsJson: [],
           createdAt: now,
@@ -254,7 +316,6 @@ export class RoomService {
       .orderBy(questions.createdAt)
       .all();
     const managementKey = newManagementKey();
-    const managementKeyHash = hashSecret(managementKey);
     const now = this.clock.now();
     const newRoom = this.db.transaction((tx) => {
       const joinCode = this.generateUniqueJoinCode(tx);
@@ -263,7 +324,8 @@ export class RoomService {
         .values({
           id: roomId,
           joinCode,
-          managementKeyHash,
+          managementKey,
+          managementKeyHash: '',
           settingsJson: normalizeRoomSettings(source.settingsJson),
           questionIdsJson: [],
           createdAt: now,

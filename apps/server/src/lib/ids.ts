@@ -15,7 +15,7 @@ export function newSessionToken(): string {
   return randomBytes(32).toString('base64url');
 }
 
-/** 房间管理 Key；仅在创建 / 复制 / 登录校验时使用，明文不落库。 */
+/** 房间管理 Key；原值保存在房间表，主持人可在管理页再次查看。 */
 export function newManagementKey(): string {
   return randomBytes(32).toString('base64url');
 }
@@ -33,6 +33,13 @@ export function constantTimeEqualHex(left: string, right: string): boolean {
   if (left.length !== right.length) return false;
   const a = Buffer.from(left, 'hex');
   const b = Buffer.from(right, 'hex');
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+export function constantTimeEqualText(left: string, right: string): boolean {
+  const a = Buffer.from(left, 'utf8');
+  const b = Buffer.from(right, 'utf8');
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);
 }

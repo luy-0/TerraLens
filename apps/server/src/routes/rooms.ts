@@ -10,6 +10,7 @@ import {
   type AdminLoginRequest,
   type AdminLoginResponse,
   type AdminLogoutResponse,
+  type AdminManagementKeyResponse,
   type CopyRoomResponse,
   type CreateRoomRequest,
   type CreateRoomResponse,
@@ -156,10 +157,11 @@ export async function registerRoomRoutes(
         }
         throw error;
       }
-      if (!identity.verifyManagementKey(room, request.body.managementKey)) {
+      const verified = rooms.verifyManagementKey(room, request.body.managementKey);
+      if (!verified) {
         throw unauthorized('invalid_credentials', '房间号或管理 Key 不正确。');
       }
-      return openAdminSession(context, request, reply, room);
+      return openAdminSession(context, request, reply, verified);
     },
   );
 
@@ -189,6 +191,20 @@ export async function registerRoomRoutes(
       const room = rooms.getByJoinCode(request.params.joinCode);
       identity.requireAdmin(request, room);
       return rooms.getAdminView(room);
+    },
+  );
+
+  app.get(
+    '/api/rooms/:joinCode/admin/key',
+    { schema: { params: joinCodeParamsSchema } },
+    async (
+      request: FastifyRequest<{ Params: JoinCodeParams }>,
+      reply,
+    ): Promise<AdminManagementKeyResponse> => {
+      const room = rooms.getByJoinCode(request.params.joinCode);
+      const admin = identity.requireAdmin(request, room);
+      reply.header('Cache-Control', 'no-store');
+      return { managementKey: admin.room.managementKey };
     },
   );
 

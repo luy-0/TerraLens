@@ -21,9 +21,9 @@
 | `tl_admin` | 某房间管理会话 | 7 天 | HttpOnly、SameSite=Lax、Path=/ |
 
 - 玩家身份由 `GET /api/player` 自动创建；没有注册、密码、邮箱、Guest 或找回渠道。
-- 管理 Key 只保存 SHA-256 摘要；明文只在创建 / 复制房间时返回一次，其余场景只通过 JSON 请求体提交，不得放入 URL、查询参数、浏览器存储、二维码或日志。MVP 暂无 Key 轮换。
+- 管理 Key 按用户明确决定保存原值（唯一），用于恢复该房间的主持人权限；旧数据中只保存 SHA-256 摘要的历史行仍可验证，验证成功后补录原值并清空摘要。除创建 / 复制响应与本房间管理会话读取外，Key 不通过其他接口返回；不得放入 URL、查询参数、浏览器存储、二维码或日志。MVP 暂无 Key 轮换。
 - 管理 Cookie 按房间生效，不是全局管理员。一个浏览器同时只保留一个管理会话；恢复另一个房间会替换 Cookie，但不会获得跨房间权限。
-- 恢复主持人权限只需要管理 Key：服务端按 Key 摘要查找所属房间，签发该房间的管理 Cookie，并返回应导航到的房间信息，不需要用户先知道房间号。
+- 恢复主持人权限只需要管理 Key：服务端先按 Key 原值唯一查找所属房间；未命中且历史行仍带非空摘要时，回退摘要验证。成功后签发该房间的管理 Cookie，并返回应导航到的房间信息，不需要用户先知道房间号。
 - 同一浏览器对房间 A 持有效管理 Cookie 时，可以在房间 B 以玩家身份加入；在房间 A 加入 / 提交会返回 `403 host_cannot_play`。
 - 管理登录时，如果同一浏览器已有玩家身份，服务端会把该玩家从当前未结束赛次名单中移除，避免房主进入排名。
 - 局域网 HTTP 部署默认 `COOKIE_SECURE=false`；只有 HTTPS 终止后才设置 `COOKIE_SECURE=true`。
@@ -72,6 +72,7 @@
 | POST | `/api/rooms/:joinCode/admin/session` | 管理 Key（旧版兼容） | `AdminLoginResponse` |
 | DELETE | `/api/rooms/:joinCode/admin/session` | 可选管理 Cookie | `AdminLogoutResponse` |
 | GET | `/api/rooms/:joinCode/admin` | 该房间管理 Cookie | `RoomAdminView` |
+| GET | `/api/rooms/:joinCode/admin/key` | 该房间管理 Cookie | `AdminManagementKeyResponse`（`Cache-Control: no-store`） |
 | PATCH | `/api/rooms/:joinCode/settings` | 该房间管理 Cookie | `RoomAdminView` |
 | PUT | `/api/rooms/:joinCode/questions/order` | 该房间管理 Cookie | `QuestionOrderResponse` |
 | POST | `/api/rooms/:joinCode/copy` | 该房间管理 Cookie | `CreateRoomResponse`（201） |
@@ -101,6 +102,7 @@
 import { API_PATHS } from '@terralens/contracts';
 
 API_PATHS.roomAdmin('012345');
+API_PATHS.roomAdminKey('012345');
 API_PATHS.adminSession;
 API_PATHS.roomSessionAction('012345', sessionId, 'next-question');
 API_PATHS.roomEvents('012345');
@@ -134,7 +136,7 @@ API_PATHS.roomEvents('012345');
 }
 ```
 
-`settings` 可省略，默认每题 60 秒。房间设置不含题数：新房间从 0 题开始，题数完全由房主保存的有序选题列表长度派生，没有默认题数或 1–100 的业务上限。创建成功返回 201、六位数字 `joinCode`、只返回一次的 `managementKey`，并设置 `tl_admin`：
+`settings` 可省略，默认每题 60 秒。房间设置不含题数：新房间从 0 题开始，题数完全由房主保存的有序选题列表长度派生，没有默认题数或 1–100 的业务上限。创建成功返回 201、六位数字 `joinCode`、`managementKey`，并设置 `tl_admin`；之后该房间的管理会话可再次读取这个 Key：
 
 ```json
 {
@@ -149,7 +151,7 @@ API_PATHS.roomEvents('012345');
     "createdAt": "…",
     "updatedAt": "…"
   },
-  "managementKey": "仅在此时返回的随机 Key",
+  "managementKey": "创建时生成的随机 Key",
   "adminSessionExpiresAt": "2026-11-21T08:00:00.000Z"
 }
 ```
@@ -164,7 +166,7 @@ API_PATHS.roomEvents('012345');
 { "managementKey": "创建房间时保存的 Key" }
 ```
 
-- 服务端对 Key 做 SHA-256 摘要后查找所属房间；不需要房间号，也不把 Key 放入 URL。
+- 服务端先按 Key 原值唯一查找所属房间；未命中且旧行仅有非空 `management_key_hash` 时，回退做摘要验证。新房间不再计算 / 保存摘要。
 - 成功返回 200，设置该房间的 `tl_admin`（7 天），并返回房间视图与导航信息：
 
 ```json
@@ -185,16 +187,30 @@ API_PATHS.roomEvents('012345');
 }
 ```
 
-- Key 错误或不存在统一返回 401 `invalid_credentials`，不区分“Key 不存在”与“房间不存在”。
-- 响应不回显 Key；服务端不记录请求体中的 Key。前端只在内存表单中使用，成功后应导航到 `navigation.managePath`，不要拼接带 Key 的地址。
+- Key 错误或不存在统一返回 401 `invalid_credentials`，不区分“Key 不存在”与“房间不存在”；失败不修改任何房间字段。
+- 旧房间只用摘要验证成功时，服务端补录 Key 原值并把 legacy 摘要清空为 `''`；无法从摘要还原旧 Key，因此不会旋转或把摘要当明文。
+- 恢复响应不回显 Key；服务端不记录请求体中的 Key。前端只在内存表单中使用，成功后应导航到 `navigation.managePath`，不要拼接带 Key 的地址。
 - 同一浏览器已有玩家身份时，恢复管理会话会把该玩家从该房间当前未结束赛次名单中移除（与旧版登录一致）。
 - 管理 Cookie 仍按房间生效：恢复房间 A 后访问房间 B 管理接口返回 403 `admin_required`；再次恢复房间 B 会替换当前管理 Cookie。
 
-**旧版按房间登录（兼容保留）**：`POST /api/rooms/:joinCode/admin/session`，请求 `{ "managementKey": "…" }`。成功设置 `tl_admin` 并返回 `{ room, adminSessionExpiresAt }`；房间不存在或 Key 错误统一返回 401 `invalid_credentials`。该端点仅为兼容已存在的客户端保留，新前端统一使用全局恢复；两者校验规则与会话签发一致。
+**旧版按房间登录（兼容保留）**：`POST /api/rooms/:joinCode/admin/session`，请求 `{ "managementKey": "…" }`。成功设置 `tl_admin` 并返回 `{ room, adminSessionExpiresAt }`；房间不存在或 Key 错误统一返回 401 `invalid_credentials`。旧房间用原值或摘要验证成功后会补录原值并清空 legacy 摘要；失败不改变数据或权限。该端点仅为兼容已存在的客户端保留，新前端统一使用全局恢复；两者校验规则与会话签发一致。
 
 **退出**：`DELETE /api/rooms/:joinCode/admin/session` 清除当前管理 Cookie 并返回 `{ "ok": true }`。
 
-### 3.4 房间设置与排序
+### 3.4 查看房间管理 Key
+
+`GET /api/rooms/:joinCode/admin/key` 只接受**该房间**的有效管理 Cookie，响应 `Cache-Control: no-store`：
+
+```json
+{ "managementKey": "该房间的管理 Key" }
+```
+
+- 新房间按原值保存，打开即可查看 / 复制；旧房间仅保存摘要时返回 `{ "managementKey": null }`。
+- 匿名、玩家身份或其他房间的管理会话不能读取：无管理会话 401 `admin_required`，跨房间 403 `admin_required`。
+- 旧房间返回 `null` 时，前端提示用户在该房间用已保存的 Key 验证一次（复用按房间登录端点），补录成功后再次读取即可显示。
+- 公开房间信息 `GET /api/rooms/:joinCode`、SSE 事件、加入链接与二维码均不包含管理 Key。
+
+### 3.5 房间设置与排序
 
 `PATCH /api/rooms/:joinCode/settings`，请求体只接受 `answerDurationSeconds`：
 
@@ -214,7 +230,7 @@ API_PATHS.roomEvents('012345');
 
 必须全部属于本房间、不得重复，长度不设固定上限。列表长度就是下一次赛次的题数：1 题可开始，0 题不能开始，所选题目必须全部 `ready`；进行中的赛次使用创建/同步时的列表并锁定。创建题目不会自动加入顺序，需要显式设置；未选中的草稿 / 就绪题目不会进入赛次，也不会被静默丢弃。旧数据库 `settings_json` 中遗留的 `questionCount` 会被迁移/读取时清理，历史赛次的题列表与已结算成绩不受影响。
 
-### 3.5 复制房间
+### 3.6 复制房间
 
 `POST /api/rooms/:joinCode/copy` 无请求体。返回 201，新房间号、新管理 Key；复制设置、全部题目内容（新题目 ID）和顺序，不复制赛次/历史/提交。题目图片资源共享同一 asset，因此源房间与复制房间的房主都可按各自房间读取该图。
 

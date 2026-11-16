@@ -17,7 +17,7 @@
 | --- | --- |
 | 玩家 `players` | `id`、`nickname`、`created_at`；新浏览器自动生成玩家身份，浏览器凭证用于恢复身份。 |
 | 玩家会话 `player_sessions` | `token_hash`、`player_id`、`created_at`、`expires_at`；浏览器 Cookie 摘要，有效 30 天。属于技术基础设施。 |
-| 房间 `rooms` | `id`、`join_code`、`management_key_hash`、`question_ids`、`settings_json`、创建及修改时间；保存有序选题列表和设置（仅作答时长）。题数与就绪数由 `question_ids` 与题目状态派生。 |
+| 房间 `rooms` | `id`、`join_code`、`management_key`（Key 原值，可空；仅旧库行在补录前为空）、`management_key_hash`（历史兼容摘要，新房间为空串）、`question_ids`、`settings_json`、创建及修改时间；保存有序选题列表和设置（仅作答时长）。题数与就绪数由 `question_ids` 与题目状态派生。 |
 | 管理会话 `admin_sessions` | `token_hash`、`room_id`、`created_at`、`expires_at`；按房间生效的 7 天管理 Cookie 摘要。属于技术基础设施。 |
 | 赛次 `game_sessions` | `id`、`room_id`、房间内序号、阶段、有序题目列表、设置、评分规则版本、玩家 ID JSON 名单、当前索引、已结算索引、阶段版本、开始／截止／结束时间及检查点；记录一次实际游戏。 |
 | 题目 `questions` | `id`、`owner_room_id`、可空的 `image_id`、`status`、`location_name`、可选地点简介 `description`、仅房主可见的 `notes`、答案经纬度、标签 JSON、创建者及创建／修改时间。 |
@@ -63,7 +63,7 @@ erDiagram
 - 等待阶段可修改设置 / 题序并同步到等待赛次；`answering` / `question_result` 锁定本场题目、顺序和设置，所用题目内容不可改。未使用题目仍可准备。
 - 倒计时结束或手动结束本题后展示本题结果，下一题与总成绩只由房主手动触发。
 
-玩家分享入口只包含房间号等加入信息，不包含管理 Key。管理 Key 只保存摘要，验证后用管理会话维持权限；管理会话按房间生效。同一浏览器对某房间持有效管理 Cookie 时不能在该房间加入 / 提交或进入排名，但在其他房间可作为玩家。无账号找回渠道，Key 丢失且无有效管理会话时无法恢复管理权限；MVP 无 Key 轮换。
+玩家分享入口只包含房间号等加入信息，不包含管理 Key。管理 Key 按用户明确决定保存原值（唯一），可由该房间的有效管理会话在管理页再次查看和复制；旧库只有摘要的行保留 `management_key_hash`，验证成功后补录原值并清空为 `''`，绝不把摘要当明文。管理会话按房间生效。同一浏览器对某房间持有效管理 Cookie 时不能在该房间加入 / 提交或进入排名，但在其他房间可作为玩家。Key 丢失且无有效管理会话时仍无法恢复管理权限；MVP 无 Key 轮换。
 
 再次开赛创建新赛次，房间号与管理 Key 不变，保留历史赛次和作答。复制房间是独立操作，会复制设置与全部题目内容并生成新房间号和 Key，不复制赛次、提交或历史；共享图片资源。
 
