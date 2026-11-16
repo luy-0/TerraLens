@@ -33,7 +33,7 @@
 
 ### 4. 默认 60 秒可配置
 
-- `DEFAULT_ANSWER_DURATION_SECONDS = 60`，边界 10–1800；`questionCount` 默认 10，边界 1–100。
+- `DEFAULT_ANSWER_DURATION_SECONDS = 60`，边界 10–1800。固定 `questionCount` 设置与 1–100 边界已由 [2026-11-16-question-count-derived](./2026-11-16-question-count-derived.md) 移除，题数由有序选题列表派生。
 - 测试覆盖默认值与非默认值（10s 测试、90s 可配置路径）；deadline 由服务端计算。
 
 ### 5. 严格 contracts 与确定路径

@@ -4,7 +4,7 @@
 
 TerraLens（山河图寻）是主要面向中国场景的类 GeoGuess 挑战项目。当前目标是支撑线下活动的 MVP。以 [产品需求](docs/product-requirements.md)、[数据模型](docs/data-model.md)、[技术方案](docs/technical-design.md)、[接口说明](docs/api.md)、[ADR](docs/adr) 和用户后续明确决定为准。
 
-持有房间管理 Key 的人可进入主持人视角，其他人进入玩家视角。主持人通过浏览器投屏展示题目，玩家手机同步查看图片与地图并选点提交。每题一张图片，通过 EXIF GPS 提取或手动设置地点。房间设置包括题数和作答时长（默认 60 秒，可配置）。倒计时或手动结束本题后展示结果，只由房主手动进入下一题或总成绩。评分按距离计算，同分并列。
+持有房间管理 Key 的人可进入主持人视角，其他人进入玩家视角。主持人通过浏览器投屏展示题目，玩家手机同步查看图片与地图并选点提交。每题一张图片，通过 EXIF GPS 提取或手动设置地点。房间设置只包含作答时长（默认 60 秒，可配置）；题数不设固定配置，由房主保存的有序选题列表长度派生（选几道就是几题，1 题可开始，0 题不能开始，所选题目须 ready），等待阶段可调整并同步，进行中锁定。倒计时或手动结束本题后展示结果，只由房主手动进入下一题或总成绩。评分按距离计算，同分并列。
 
 正式技术方向为 TypeScript、React、Node.js 单体仓库，SQLite 存储结构化数据，图片存储于服务器持久化目录。不设账号注册体系、Guest 或 Round 实体；以轻量玩家表记录浏览器身份，一个房间可开展多个 GameSession 赛次，作答关联赛次、题目与玩家。不保存题目内容快照；历史展示题目当前内容，已结算得分不重算。
 
@@ -47,7 +47,7 @@ pnpm typecheck      # contracts + web + server
 
 - `pnpm test`：根后端验收，等价 `pnpm test:server`。
 - `pnpm test:server`：后端完整 Vitest suite，含独立状态 / 图片权限审计。
-- `pnpm test:web`：前端 Vitest 单测。当前若无测试文件会明确失败，不空跑算通过。
+- `pnpm test:web`：前端 Vitest 单测（jsdom 按文件声明）。覆盖 `serverClock` 估计、统一揭题判定、`ImagePanel` 缓存完成 / 快速换源 / 旧事件隔离；新增前端测试需真实断言，不以空跑算通过。
 - 首次安装 Chromium：`pnpm test:e2e:install`（等价 `pnpm exec playwright install chromium`）。
 - `pnpm test:e2e`：生产构建 + Playwright 真实浏览器测试；使用临时 SQLite / uploads、主机局域网 IP、独立 PID 生命周期；要求 MapTiler 只读可用，不 mock / route.fulfill / localStorage。
 

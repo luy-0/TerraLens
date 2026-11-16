@@ -23,10 +23,10 @@
 | ID | 状态 | 证据 / 未覆盖边界 |
 | --- | --- | --- |
 | A-01 | 部分通过 | `auth.test.ts` + core E2E 创建房间；六位码/一次性 Key/无全局管理员。未独立注入前导零与并发碰撞场景。 |
-| A-02 | 通过（后端） | `auth.test.ts`、E2E Key 换浏览器恢复、QR/URL 不含 Key；同房间 host 禁玩与跨房间玩家由 HTTP 后端测试覆盖；浏览器未单独重演 host 跨房。 |
+| A-02 | 通过（后端） | `auth.test.ts`、`admin-key-recovery.test.ts`、E2E `admin-key-recovery.spec.ts` 仅 Key 恢复 + Key 换浏览器恢复、QR/URL/存储不含 Key；同房间 host 禁玩与跨房间玩家由 HTTP 后端测试覆盖；浏览器未单独重演 host 跨房。 |
 | A-03 | 通过 | `auth.test.ts` 30 天 Cookie、名单；core E2E 3 个独立玩家 context 加入；中途加入由后端测试。 |
 | A-04 | 通过 | `game-flow.test.ts` 单未结束赛次/多赛次；core E2E 再开赛第 2 场与第 1 场历史保留。 |
-| A-05 | 通过 | `questions.test.ts` 设置/ready/锁；core E2E 排序、计划 2 题、25 秒配置；开赛后锁定的 UI 点击未重演，后端测试覆盖。 |
+| A-05 | 通过 | `questions.test.ts` 设置/ready/锁；`question-count-derived.test.ts` 题数派生（0/1/101 题、列表同步、旧存储兼容、历史不变、权限与锁定）；core E2E 排序、2 道已选题目、25 秒配置；开赛后锁定的 UI 点击未重演，后端测试覆盖。 |
 | B-01 | 通过 | `images.test.ts` JPEG/PNG/WebP、15 MiB、像素上限；core E2E 上传 GPS/无 GPS JPEG。 |
 | B-02 | 通过 | `pm-state-audit` + core E2E：公开 description、内部 notes 分离，GPS 预填与无 GPS 手输，ready 校验。 |
 | B-03 | 部分通过 | 后端验证去 EXIF/GPS、WebP、资源 ID URL；未用带 Orientation 的独立样本在浏览器做目视方向核验。 |
@@ -73,3 +73,213 @@
 - 实体设备、真实扫码、投屏视觉、WGS84/GCJ-02 目视校准、反向代理 SSE 缓冲、多标签/时钟偏移。
 - 管理 Key 轮换、管理登录限流、房间容量、取消等待赛次、孤儿图片清理。
 - 用户已停止本轮测试；最新复制弹窗与实时同步修复未回归，后续若恢复测试再验证。
+
+## 7. 2026-11-16 本轮迭代：文案清理与玩家结果布局
+
+- 口径：本节为 2026-11-16 本轮前端迭代的独立追加记录，与第 1–6 节 2026-11-14 冻结历史并列；不回写、不改写旧结论。
+- 两项结论均为**实现完成、编译/构建通过**，属**部分通过**，**不等于全量验收通过，也不等于已上线**。
+
+### 7.1 前端用户文案清理
+
+- ADR：`docs/adr/2026-11-16-user-facing-copy.md`
+- 状态：**部分通过（实现完成，编译与构建通过；E2E 未执行）**。
+- 证据：pi 实际运行 `pnpm --filter @terralens/web exec tsc -b --force --pretty false` 通过（0 error）；`pnpm --filter @terralens/web build` 通过。E2E 中对应可见文本断言已同步：`tests/e2e/utils.ts` 的 `已读取照片位置信息，请核对` / `照片未包含位置信息，请手动选点`，`tests/e2e/core-game.spec.ts` 的 `/已同步|正在重连/`；仅替换可见文本，未改测试流程、时序与选择器结构。
+- 未覆盖：本轮**未执行 E2E**，断言同步未在浏览器中验证；未做真实手机 / 桌面浏览器视觉回归；未更新运行中的 3000 服务；未做正式部署。
+- 边界：仅文案、错误提示与 E2E 可见文本，未改业务逻辑、API 契约与样式系统；MapTiler / OpenStreetMap 法定署名与 `WGS84 纬度/经度` 占位符按 ADR 保留。
+
+### 7.2 玩家本题结果布局：图片在上、答案在下
+
+- ADR：`docs/adr/2026-11-16-player-result-layout.md`
+- 状态：**部分通过（代码已落盘，编译与构建通过；浏览器视觉未回归）**。
+- 证据：改动 `apps/web/src/components/room/result-panel.tsx`、`apps/web/src/routes/player-room-page.tsx`；ADR 记录 `pnpm --filter @terralens/web exec tsc -b --pretty false` 与 `pnpm --filter @terralens/web build` 通过。静态审查确认：玩家分支题目图片卡位于答案网格之前且只有一张题目图片（答案卡内图片渲染受 `!isPlayer` 保护）；答案区顺序为地图 → 标准答案与本人提交文字 → 已提交玩家列表 → 最后一题提示；“我的提交”明确显示本人坐标与距正确答案距离；无本人提交时显示“本题未作答，按 0 分计入本场总分。”且不伪造坐标、不增加地图标记；主持人 / 历史视图仍走默认布局，结算阶段权限与阶段逻辑未改。
+- 未覆盖：未在真实手机 / 桌面浏览器核验图片置顶与地图、答案同屏；未运行完整 E2E；未更新运行中的 3000 服务；未做正式部署。
+
+### 7.3 本轮共同边界
+
+- 两项均未进行真实手机 / 桌面浏览器视觉回归，未运行完整 `pnpm test:e2e`，未更新运行中的 3000 端口服务。
+- 本轮最终联合 build 与正式部署由主代理协调并另行记录；在补做浏览器回归与联合验收前，**不得宣称已上线**。
+- 第 1–6 节为 2026-11-14 冻结历史，保持原样；本节只追加新证据，不回填旧结论。
+
+## 8. 2026-11-16 Key-only 恢复迭代实际结果
+
+- 实现：新增 `POST /api/admin/session`（请求体只有管理 Key），复用统一签发逻辑，返回 `room`、`adminSessionExpiresAt` 与 `navigation`；旧按房间登录保留兼容。契约新增 `AdminKeyRecoveryRequest/Response/Navigation` 与 `API_PATHS.adminSession`，前端网络层直接引用该常量。
+- 后端证据：`apps/server/test/admin-key-recovery.test.ts` 5/5 通过（仅 Key 命中所属房间、安全 Cookie 不含 Secure 且不回显 Key、错误 Key 401 无 Cookie、跨房间 403、切换 Key 只授权新房间、先玩后恢复移除当前赛次名单）。全量 `pnpm test:server` 14 files / 67 tests 通过。
+- 浏览器证据：`tests/e2e/admin-key-recovery.spec.ts` 1 passed（首页仅 Key 恢复、错误 Key 停留并提示、刷新保持权限、从别的 manage 页输入 Key 导航到所属房间、Key 不入 URL/localStorage/sessionStorage）；真实浏览器、真实生产 Node，无 mock。
+- 构建：`pnpm typecheck`、`pnpm build`、`pnpm schemas`（54 JSON Schema）通过。
+- 2026-11-16 收尾复跑（当前工作区实际执行，未重启 3000、未动 MapTiler）：`pnpm typecheck` exit 0；`pnpm test:server` 14 files / 67 tests passed exit 0；`pnpm build` exit 0；`pnpm exec playwright test tests/e2e/admin-key-recovery.spec.ts` 1 passed exit 0。该轮额外在 spec 首步补充断言：旧首页 `#manage-code` 房间号输入框计数为 0，恢复表单内仅 1 个输入框（`#manage-key`）。
+- 未覆盖：限流、Key 轮换、多标签并发恢复、公网反代场景。
+- 注：本轮同时存在其他 agent 的题数派生 / 产品文案改动，以上结果基于当前工作区合并后状态运行；若契约继续变动需重跑。
+
+## 9. 2026-11-16 等待赛次编辑窗口修复
+
+- 实现：`apps/web/src/routes/manage-page.tsx` 的锁定判断改为仅 `answering` / `question_result`；`waiting` 赛次下作答时长、题序和题目内容仍可编辑。`room-settings-card.tsx`、`start-session-card.tsx`、`question-list.tsx` 删除“创建本场后锁定”等错误提示，改为“等待阶段可调整，开赛后锁定”。
+- 后端：本轮未改服务端。既有 `apps/server/test/question-count-derived.test.ts` 覆盖等待阶段设置 / 题序同步到等待赛次，以及开始后设置 / 题序修改返回 409 `room_locked`。
+- 浏览器：新增 `tests/e2e/session-lock-edit-window.spec.ts`，真实创建房间与等待赛次后修改 45 秒、调整题序，开始后验证控件禁用，并直接请求 API 断言 409 `room_locked`。**测试已落盘，本轮未运行**；不写成通过。
+- 边界：本轮未重新 build / typecheck，未运行完整 E2E，未更新运行中的 3000 服务，未动 MapTiler。
+
+## 10. 2026-11-16 统一揭题与冷启动时钟采样修复
+
+- 口径：本节为 2026-11-16 独立追加记录，与第 1–6 节冻结历史并列；不回写旧结论。
+- 状态：**部分通过（单测 + typecheck 实际通过；build / E2E / 部署未执行）**，**不等于最终验收通过，也不等于已上线**。
+
+### 10.1 实现范围（已落盘）
+
+- 契约：`QUESTION_REVEAL_DELAY_MS = 5000`；`questionStartedAt` 语义为“统一揭题时刻”，`deadlineAt = questionStartedAt + 作答时长`；新增错误码 `question_not_started`。复用既有 `question_started_at` 列，不新增 Round / 阶段 / 迁移。
+- 后端：`start` / `next-question` 写入 `now + 5000`；揭题前提交与手动结束返回 409 `question_not_started`；`canEndQuestion` 在准备期为 `false`；SSE 摘要保持安全摘要；结果 / 幂等 / 超时 / 重启规则不变。
+- 前端：`serverClock` 往返中点估计 + 单调时间推进 + 保留高 RTT 样本 + 不确定度仅作诊断；`GET /api/health` 轻量校准与冷启动主动低 RTT 重采样；`useCountdown` / `useQuestionReveal` 共用同一校准；host / player 准备期隐藏图片、题干与地图操作，只显示最长 5 秒准备倒计时；完整视图提前下发图片 / 题干供预加载；`revealAt` 在 API 边界一对一映射。
+- 文档：`docs/adr/2026-11-16-unified-question-reveal.md`、`docs/api.md`、`docs/technical-design.md`、`docs/product-requirements.md`。
+
+### 10.2 首轮中间态（已修复，不得当作通过）
+
+首轮实现存在两个被否决 / 修复的点：
+
+1. `ServerClock` 只接受 RTT ≤ 4 秒的样本，高 RTT 响应被拒绝后退回 `noteFallback`，把响应的 `serverNow` 锚到**收到响应的本地时刻**。冷启动 / 刷新遇到 6–10 秒慢响应时，锚点比真实服务端时间旧一个下行时长，会重新等接近完整 5 秒，违反“晚到不重新等”。
+2. 曾尝试“`remaining <= uncertainty` 立即揭题”的退化策略。上行 6 秒、服务端收到请求时才开题、回包很快时，真实揭题时刻仍在未来 5 秒，该策略会提前展示，主动破坏多端同步；PM 已明确否决。
+
+上面两点均**未进入 build / E2E 验收**，仅作为中间态记录；当前工作区代码已不含这两种行为。
+
+### 10.3 冷启动修复后的实际运行结果（本轮真实执行）
+
+- `pnpm typecheck` → **exit 0**（contracts + web + server，包含测试 tsconfig）；日志 `<LOCAL_TEMP_PATH>`。
+- `apps/server pnpm exec vitest run` → **15 files / 71 tests passed**（既有 67 个 + 新增 4 个统一揭题集成测试）；日志 `<LOCAL_TEMP_PATH>`。
+- `apps/web pnpm exec vitest run` → **2 files / 20 tests passed**；日志 `<LOCAL_TEMP_PATH>`。
+- 单测覆盖（真实结果，不是计划）：
+  - `server-clock.test.ts`：往返中点估计；本地墙上时钟偏快 45 秒与 ±跳变不影响估计；唯一初始 6 秒 / 10 秒高 RTT 样本被接受且**不**把旧 `serverNow` 硬锚到收到时刻；随后 40ms health 样本立即替换慢锚点；RTT 相同取新样本、窗口轮换；新 clock 实例（刷新 / 冷启动）不继承旧锚点；无样本时 `calibrated=false` 并标记不确定；顶层与 `session.serverNow` 样本解析。
+  - `question-reveal.test.ts`：准备期最多 5 秒；到点 / 晚到立即揭题；**唯一 6 秒慢样本只等约 2 秒**（不重等 5 秒、不立即揭题）；**唯一 10 秒慢样本中点已到揭题时刻立即展示**；**大不确定度不提前**（remaining 4s > uncertainty 3s 仍显示准备期）；**6 秒旧题响应 + 快速 health 采样立即展示且不重等**；**单上行长延迟场景 health 校正后等待真实未来时刻**；刷新 / 新实例不硬锚。
+  - `apps/server/test/question-reveal.test.ts`：`questionStartedAt = now + 5000`、`deadlineAt = 揭题 + 时长`；准备期视图下发图片 / 题干但无答案；揭题前提交 / 手动结束 409；揭题前 1ms 与恰好时刻边界；截止边界；刷新 / 晚加入 / 重启保持同一绝对时刻；幂等重放不重置；SSE 摘要不含题目内容；准备期定时结算不提前结束本题。
+  - 既有 67 个后端测试在时钟 helper 适配后全部通过（未删除断言）。
+
+### 10.4 显式未覆盖 / 待统一窗口
+
+- 本轮**未执行** `pnpm build`、`pnpm schemas`（契约 JSON Schema 生成待统一窗口）、`pnpm test:e2e`，未部署，未操作 MapTiler，未重启 3000。
+- `tests/e2e/question-reveal.spec.ts` 已落盘但**未运行**（copy agent 持统一构建窗口）。该 spec 使用 Chromium CDP 网络延迟与设备时钟偏差，真实请求发往生产 Node，无 `route.fulfill`、无 localStorage 业务注入、无 mock；运行结果需在统一窗口补记。
+- 未做实体手机扫码、现场投影仪与跨设备肉眼校准；网络上下行不对称时中点估计仍有 rtt/2 量级误差，本轮**不承诺绝对同步**，仅保证不因迟到响应重新等完整 5 秒、且不因不确定度主动提前。
+- 契约 schema 与统一 build 产物需在下一个窗口重新生成 / 构建后才能作为最终验收证据。
+
+## 11. 2026-11-16 交付窗口 run03：HTTP 采样边界、请求代次、零提交与揭题时序（真实执行）
+
+- 口径：本节为独立追加记录，不回写第 1–10 节历史结论。日志目录 `<LOCAL_TEMP_PATH>`，每条命令独立原始日志与真实 exit。
+- 状态：**部分通过**。`typecheck` / `test:web` / `build` / `session-lock-edit-window` 通过；`question-reveal.spec.ts` **失败**，失败证据与根因见 11.4。未部署、未操作 MapTiler、未提交。
+
+### 11.1 本轮实现（已落盘）
+
+- `apps/web/src/lib/api/http-api.ts`：`receivedMonoMs` 改为 **`await response.text()` 完整 body 返回之后** 记录；204 直接返回、不读 body、不产生样本。`/api/health` 与 session 因此共用同一“完整 body”完成边界；猜测式“高 RTT 样本被忽略”注释改为“全部有限 RTT 样本保留（只在 uncertainty 上体现，作诊断，不用于提前揭题）”。
+- `apps/web/src/lib/live-order.ts` + `apps/web/src/hooks/use-room-live.ts`：同一代次的读都允许应用（顺序由 `shouldApplyView` 保证不回退），成功分支用 `isLive`；**catch 与 finally 只认严格 `isCurrent`**，旧 401 / 网络错误既不能清空更新成功的视图，也不能改最新读的 loading；`invalidate()`（权威写入）提升代次，作废所有在读 GET。
+- 前端单测新增：`src/hooks/use-countdown.test.tsx`（首个 active render 立即读校准快照，旧实现变异可复现失败）、`src/hooks/use-room-live.test.tsx`（重叠读应用 / 不回退 / 写入作废 / 旧失败不覆盖新成功）、`src/lib/live-order.test.ts`（代次与排序）、`src/lib/api/http-api.test.ts`（时间样本必须在完整 body 之后；204 不采样）、`src/components/room/image-panel.test.tsx`（缓存完成 / 快速换源 / 旧事件隔离）。
+- E2E：`tests/e2e/session-lock-edit-window.spec.ts` 追加“无人提交时揭题后结束本题可用 → 真实点击 → 结果页 + 服务端 `question_result`”；`tests/e2e/question-reveal.spec.ts` 重写为“精确 session GET：`clone().json()` 成功后取真实时间；按目标 `phase === 'answering'` + `currentQuestion.id` + 顶层 `questionStartedAt` 挑首条 body；MutationObserver 检测真实题图；CDP 延迟与 `Date.now` 偏差断言保留；展示预算 < 1000ms”。
+
+### 11.2 逐命令真实结果
+
+| 命令 | 日志 | 真实 exit | 结果 |
+| --- | --- | --- | --- |
+| `pnpm typecheck` | `01/02/03-typecheck.log` | 0 | contracts + web + server 全通过 |
+| `pnpm test:web` | `04-test-web.log` | 0 | **7 files / 38 tests passed** |
+| `pnpm build` | `06-build.log` | 0 | contracts → web → server |
+| `pnpm exec playwright test tests/e2e/session-lock-edit-window.spec.ts` | `07-e2e-session-lock.log` | 0 | 1 passed（6.8s，含零提交点击结束） |
+| `pnpm exec playwright test tests/e2e/question-reveal.spec.ts` | `08/09/10-*.log` | 1 | 1 failed（见 11.4） |
+
+变异验证（证明单测有真实覆盖，不是空跑）：
+
+- `03` 之前的旧 `useServerEstimate` 实现 → `05-hook-test-old-impl-mutation.log` exit 1（`expected false to be true`）。
+- 把 `receivedMonoMs` 改回响应头时刻 → `05-mutation-http-boundary.log` exit 1（`expected 100 to be 800`）。
+
+### 11.3 零提交 UI 解禁（真实浏览器）
+
+`session-lock-edit-window.spec.ts` 全程无玩家加入、无任何提交：开赛准备期后“结束本题”按钮在超时内变为 enabled，真实点击 + 确认后进入“本题已结算”，并通过 `GET /api/rooms/:code/session` 断言服务端 `phase === 'question_result'`、`currentIndex === 0`。证明准备期缓存的 `canEndQuestion=false` 会在揭题后安全恢复（刷新 + 本地按绝对时刻解禁），且服务端仍是最终裁决者。
+
+### 11.4 question-reveal 失败：证据与根因（未放宽阈值）
+
+最新一次（`10-e2e-question-reveal-candidates.log`）每端证据：
+
+| 端 | 首个当前题完整 body | 揭题时刻 | 首次可见 | 展示延迟（相对 `max(body, 揭题)`） | body 的 RTT 中点误差 |
+| --- | --- | --- | --- | --- | --- |
+| 主持大屏 | 早于揭题 | — | +29ms | 29ms | ~0 |
+| 快网玩家（CDP 300ms，`Date.now` 慢 20s） | 早于揭题 | — | +208ms | 208ms | ~-151ms |
+| 晚加入玩家 | 早于揭题 | — | +74ms | 74ms | ~0 |
+| 慢网玩家（CDP 3s，`Date.now` 快 45s） | 早于揭题 331ms | — | +1575ms | **1575ms** | ~-6ms |
+
+同一份日志里的诊断（只读）：
+
+- `SLOW_CANDIDATES`：慢网页面同时存在 **`rttMs ≈ 3013`（两条 waiting 视图）与 `rttMs ≈ 5875 / 6007`（answering 视图）** 的样本。
+- `SLOW_LONG_TASKS`：揭题窗口 4 秒内最长主线程任务仅 **99ms**；页面内 100ms 定时器实测间隔稳定在 94–106ms（无节流）。
+- 首个 answering body 自身的中点估计误差约 −6ms，说明该响应可用的时间信息是正确的。
+
+**根因**：`ServerClock` 按最小 RTT 选样本；CDP 的 3 秒延迟对不同请求表现为「单向 3s」与「往返各 3s」两种形态，于是存在 `rtt≈3013ms` 的样本。中点假设下这类样本把服务端时间估早 `rtt_asymmetry ≈ 1.5s`，估计值因此比真实时间落后约 1.5 秒，揭题在真实时间上恰好晚 1.5 秒。这与 ADR 已写明的“单次往返无法消除不对称误差、可能有 `rtt/2` 量级偏差、不承诺绝对同步”一致，**不是重复等待 5 秒，也不是 `LiveRequestGate` 饥饿或渲染阻塞**（本轮已修正二者：完整 body 到手即应用、`receivedMonoMs` 取完整 body 之后）。
+
+> 状态更新（2026-11-16，见第 13 节）：`rtt/2` 边界的处理属 PM 此前裁决（见第 12 节：接受该边界、不放宽正常网络严格预算、不写成严格同时）；用户本轮只要求**停止额外网络测试并直接部署**，即按现状上线。以下原文保持历史原样。
+
+待 PM 裁决的方向（本轮未擅自改产品规则或放宽 <1s 预算）：是否接受“3s 单向链路 + 中点估计”下 `rtt/2` 固有滞后，或改为对样本做上下界交叉校验（例如只用同形态样本、或对 min-RTT 样本的 `serverNow` 做保守下界），以及在真实手机（非 CDP）链路上的实际分布。
+
+### 11.5 未覆盖
+
+- 本轮未执行 `schemas`、`test:server` 全量与其余 5 个 E2E（PM 指令：失败即交回评估）。
+- 未部署、未更新运行中的 3000 服务、未操作 MapTiler、未提交 / push。
+
+## 12. 2026-11-16 揭题 E2E 场景拆分（PM 裁决后，仅落盘 / 待验证）
+
+- 口径：本节是独立追加记录，不回写第 1–11 节历史结论（含 11.4 的 run03 失败证据与 run04 失败日志，均保持原样未改）。
+- PM 裁决：产品继续使用“RTT 中点 + 主动 `/api/health`”，**不加入 uncertainty 提前揭题**；全慢非对称链路的约 1502ms 迟展示属于所测 `rtt/2` 误差边界，**不得混成严格 `<1000ms` 通过**；正常网络断言不放宽。
+- 状态：**待验证（未运行）**。本轮按指令只落盘源码 / 文档补丁，未执行任何构建、测试或重试，因此没有任何新的通过证据。
+
+### 12.1 实现（已落盘）
+
+- `tests/e2e/question-reveal.spec.ts` 拆成两个独立命名 test，复用同一流程函数 `runRevealScenario()`：
+  - **场景一「分 URL 网络规则」**：慢网玩家用 CDP `Network.emulateNetworkConditionsByRule`，`<origin>/api/health` 低延迟 / 不限速，`urlPattern: ''` 全局兜底规则把其余请求（session / SSE / 静态资源）设为 3 秒；四端全部执行严格 `< 1000ms` 展示预算。
+  - **场景二「全慢链路」**：慢网玩家用 `Network.emulateNetworkConditions` 统一 3 秒（含 `/api/health`，即 run04 的 1502ms 场景）；主持 / 快网 / 晚加入仍严格 `< 1000ms`，慢端改为断言迟展示 `<=` 首次可见瞬间所选样本 `rtt/2` + 500ms 渲染预算，且 `< 5000ms`，明确不宣称严格同步。
+- 两个场景均保留：`clone().json()` 完成后取时刻、首个（非最新）本题 answering + 本题 id + 顶层 `questionStartedAt` 的完整 body 基准；准备期隐藏、揭题前 409 `question_not_started`、准备期刷新 / 晚加入不重等、不得早于服务端揭题时刻、内部备注不外泄、不直连 MapTiler 3650、无未处理异常的断言；`Date.now()` 快钟 +45s / 慢钟 -20s 偏差与 `/api/health` 采样行为。
+- 规则生效自证（防止 CDP 规则不生效时静默变“全快链路”偷着通过，也不允许 skip / mock）：分 URL 场景要求慢端 `/api/health` 最小 RTT ≤ 500ms、非 health `/api/` 最小 RTT ≥ 1000ms；全慢场景要求 `/api/health` 最小 RTT ≥ 1000ms。
+- 清理临时诊断副作用：移除 `longtask` 观察器与 `SLOW_LONG_TASKS` / `SLOW_VISIBLE` 输出；保留 `PAGE_EVIDENCE` / `SLOW_CANDIDATES` / `SLOW_RTT_HALF_BOUND` / `REVEAL_EVIDENCE`，附件保留 `reveal-notes` 与新增 `reveal-clock-diagnostic`（首次可见时点的 `revealClock` 重建 + 纯时钟样本，不含 Key / 昵称 / 业务 body）。
+- 未改产品代码（`apps/web` / `apps/server` / `packages/contracts` 本轮零改动），不放宽正常网络严格预算。
+
+### 12.2 待验证项
+
+| 项 | 状态 | 说明 |
+| --- | --- | --- |
+> 状态更新（2026-11-16，见第 13 节）：用户已停止额外验收门槛并授权直接部署；本表两个新场景**仍未运行**，状态保持「未运行 / 待验证」，不得写成通过。
+
+| 场景一：分 URL 规则下四端严格 `<1000ms` | 未运行 | 需真实 Chromium 支持 `Network.emulateNetworkConditionsByRule`（`playwright-core@1.65.1` 类型定义中存在）；不支持时应报告而不是 skip / mock |
+| 场景二：全慢链路慢端 `rtt/2` + 渲染预算上界 | 未运行 | 需确认实际迟展示落在上界内，且未重新等满准备期 |
+| 原有安全 / 刷新 / 未提前 / 内容断言（两个场景） | 未运行 | 与时间断言独立，未删减 |
+| 前端 38 个单测（API 时钟与 gate 修复后） | 已通过（历史记录，见第 11 节） | 本轮未重跑 |
+
+### 12.3 未覆盖
+
+- 本轮未运行 `typecheck` / `build` / `test:web` / `test:server` / Playwright，也未部署或操作 MapTiler；结果与证据需由 PM 统一安排的执行窗口补记后再更新本节状态。（2026-11-16 后续：用户停止额外验收并授权直接部署，实际部署见第 13 节；本节两个场景仍未运行。）
+- run04 失败日志 `terralens-delivery-20261116-run04-diag/` 保持原样，未修改、未覆盖。
+
+## 13. 2026-11-16 用户停止额外验收并授权直接部署（实际部署已完成）
+
+- 口径：独立追加记录，不回写第 1–12 节历史结论；第 11.4 的 run03 失败证据、run04 失败日志与第 12 节待验证项**全部保持原样**。
+- 决策：用户本轮原话要求是**停止额外网络测试并直接部署**，授权按现状上线。据此，第 12 节「场景一 / 场景二」两个新揭题场景**仍未运行**，不得写成通过；`rtt/2` 边界的处理沿用 PM 此前裁决（见第 12 节，非用户本轮裁决）：正常可校时网络下以 `/api/health` 中点估计揭题为准，极端非对称慢链路的 `rtt/2` 量级误差属于已知边界，**不承诺全部设备严格同时揭题**。
+- 状态：**已部署上线（证据见下）**；但**不等于本轮跑过完整验收**。此前窗口真实执行过的后端 72 项、前端 38 项单测与 5 个 E2E spec 结果**原样保留**，本轮未重跑、也未推翻。
+
+### 13.1 本轮实际执行（含真实退出码）
+
+| 步骤 | 结果 | 证据 |
+| --- | --- | --- |
+| `git diff --check` | exit 0（无空白错误） | 终端 |
+| `pnpm build` | **exit 0**（contracts → web → server） | `data/deploy-logs/build-20261116-164437.log` |
+| DB 一致性备份（better-sqlite3 `backup` API，非 `cp`） | 成功 | `data/backups/20261116-164518/terralens.sqlite`（155,648 B） |
+| 备份校验 `quick_check` / `integrity_check` / `foreign_key_check` | ok / ok / 0 行 | `data/backups/20261116-164518/verify.log` |
+| 备份业务表计数 | rooms 5、questions 5、game_sessions 2、submissions 4、image_assets 3、players 3 … 与主库一致 | 同上 |
+| release 复制与哈希核对 | `index.html` 引用 `/assets/index-C1d2TVl-.js`、`/assets/index-CS7aDXVY.css`，与 `apps/web/dist` sha256 全部一致 | `data/deploy-logs/deploy-20261116-164518.log` |
+| 旧服务（PID 79283）精确 SIGINT | 2 秒内正常退出，DB / uploads 未删 | 终端 |
+| 新服务启动 | PID **30676**，`NODE_ENV=production`、`HOST=0.0.0.0`、`PORT=3000`、DB `data/terralens.sqlite`、uploads `data/uploads`、`MAPS_DIR=apps/web/public/maps`、`MAPTILER_ORIGIN=http://127.0.0.1:3650`、`COOKIE_SECURE=false`，仅 `WEB_DIST_DIR` 换为 release | `data/deploy-logs/server-20261116-164518.log` |
+| 迁移 0002 / 0003 | 启动时自动应用（`__drizzle_migrations` 2 → 4；`rooms_management_key_hash_unique` 已建；`settings_json.questionCount` 已移除；业务表计数不变） | 直接查询生产库 |
+| 部署后健康检查 | `/api/health` 200、`/` 200 且引用新哈希资源、两个资源 200、`/map-tiles/0/0/0` 200 `application/x-protobuf` 64821B、`/admin` 404、`http://<TAILSCALE_IP>:3000/` 与 `/api/health` 均 200 | 终端，详见部署记录 |
+| MapTiler | **未启动、未重启**，只读访问 127.0.0.1:3650 | — |
+
+### 13.2 明确的未运行边界
+
+- 未运行 `typecheck`、`test:web`、`test:server`、`pnpm test:e2e`、`pnpm schemas`（用户指令：不跑任何测试）。
+- 第 12 节两个揭题 E2E 场景**仍未运行**，其「待验证」状态不变。
+- 未做实体手机扫码、现场投影仪与跨设备肉眼校准。
+- 揭题同步口径（PM 此前裁决，见第 12 节）：正常可校时网络下按 RTT 中点估计；极端非对称慢链路存在 `rtt/2` 量级误差（run04 的约 1502ms 迟展示即此类），**不保证全部设备严格同时揭题**，本节不把该场景写成通过。
+- 部署当时**未** `git commit` / `push`；未在生产创建房间或写入测试数据。部署完成后按用户要求补做了 3 个**本地**提交（未 push），见 13.3。
+
+### 13.3 部署后本地提交（未 push）
+
+- 用户要求在部署完成后把本轮改动分批**本地**提交，不 push、不重跑测试、不重新构建。
+- 分 3 批：① 后端与契约（`apps/server`、`packages/contracts`，含 Key 恢复、题数派生、统一揭题、迁移与服务端测试）；② 前端（`apps/web`、`pnpm-lock.yaml`，含文案、结果图片布局、校时同步、DOM 与时钟测试及依赖）；③ 浏览器回归 / 文档（`tests/e2e`、`docs`、`AGENTS.md`、`README.md`）。
+- 提交前核对 `git status` / `git diff --stat` 均属本轮授权迭代；暂存清单不含凭据、`.env`、运行数据库 / WAL、`uploads`、`data/`、`releases/`、构建产物、`test-results` / trace / 截图或大型地图数据；未使用 `git add -f`。
+- 具体 hash 以 `git log --oneline -3` 为准；本批提交**未 push**。

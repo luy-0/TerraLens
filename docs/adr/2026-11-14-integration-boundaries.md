@@ -125,7 +125,9 @@ PM 在本轮审定了六项集成边界。它们用于消除前后端对字段�
 
 ### 既有需求
 
-- 房间设置包含计划题数与每题作答时长。
+- ~~房间设置包含计划题数与每题作答时长。~~ 题数后来由
+  [2026-11-16-question-count-derived](./2026-11-16-question-count-derived.md)
+  改为由有序选题列表派生，不再是房间设置字段。
 - 具体默认值和配置限制由实现阶段细化。
 
 ### PM 实现决策
@@ -159,7 +161,7 @@ PM 在本轮审定了六项集成边界。它们用于消除前后端对字段�
 ### PM 实现决策
 
 - 前端网络边界必须严格采用 `packages/contracts` 的类型与**确定的路径**。
-- 不再保留“猜字段/多别名/宽松 normalize”的兼容层，例如同时接受 `version`/`phaseVersion`、`lon`/`lng`、`plannedQuestions`/`questionCount`、`result`/`question_result` 的隐式回退。
+- 不再保留“猜字段/多别名/宽松 normalize”的兼容层，例如同时接受 `version`/`phaseVersion`、`lon`/`lng`、`totalQuestions`/`questionCount`、`result`/`question_result` 的隐式回退。
 - UI 内部模型可以保留自己的命名，但必须在 API 边界做**显式一对一映射**，且映射规则可审查。
 - 路径必须由后端/契约明确，不得长期使用 provisional endpoint map 或猜测 URL。
 
@@ -256,7 +258,7 @@ PM 在本轮审定了六项集成边界。它们用于消除前后端对字段�
 - 独立公开 `description`：DB 迁移 `0001`、题目 CRUD、玩家当前题、结果 / 历史贯通；`notes` 仅管理端。
 - 玩家视图 `me.submission: OwnSubmission | null`：本人当前题最后成功提交，按玩家过滤。
 - 管理 Cookie 按房间生效：同房间 host 禁玩，其他房间可作为玩家；排名排除 host。
-- 默认 60 秒可配置：10–1800 秒；默认 10 题可配置 1–100。
+- 默认 60 秒可配置：10–1800 秒；~~默认 10 题可配置 1–100~~（已由 [2026-11-16-question-count-derived](./2026-11-16-question-count-derived.md) 改为题数由有序选题列表派生）。
 - 严格 contracts：新增 `API_PATHS` 与 JSON Schema；前端使用契约类型与确定路径。
 - 生产单 Node：SPA、`/maps/`、严格 `/map-tiles`、API、图片、SSE；`/admin` 404。
 

@@ -56,7 +56,7 @@ pnpm start       # 运行 apps/server/dist，提供 SPA + API + 地图代理
 pnpm typecheck   # contracts + web + server
 pnpm test        # 根后端验收，等价 test:server
 pnpm test:server # 后端完整 suite（含独立状态与图片权限审计）
-pnpm test:web    # 前端 Vitest 单测；无测试文件时明确失败，不以空跑算通过
+pnpm test:web    # 前端 Vitest 单测（jsdom；时钟 / 揭题 / ImagePanel 加载状态）
 pnpm test:e2e    # 生产构建 + 真实浏览器 E2E（需先安装 Chromium）
 ```
 
@@ -69,6 +69,13 @@ pnpm exec vitest run test/pm-image-access.test.ts
 ```
 
 注意：`pnpm --filter @terralens/server test -- --file` 在当前 pnpm/Vitest 组合下可能透传为全量运行；精确单文件请使用上面的 `exec vitest run <file>`。
+
+前端单测位于 `apps/web/src/lib/*.test.ts` 与 `apps/web/src/components/**/*.test.tsx`，使用 Vitest + jsdom（`// @vitest-environment jsdom` 按文件声明），覆盖服务端时钟估计、统一揭题判定与 `ImagePanel` 的缓存完成 / 换源 / 旧事件隔离。精确运行单个前端文件：
+
+```sh
+cd apps/web
+pnpm exec vitest run src/components/room/image-panel.test.tsx
+```
 
 ## 真实浏览器 E2E
 
@@ -132,9 +139,10 @@ MapTiler 容器启动 / 停止见 [infrastructure/maptiler/README.md](infrastruc
 
 ## 规则与边界
 
-- 默认每题 60 秒，房主可配置 10–1800 秒；默认 10 题，可配置 1–100。
+- 默认每题 60 秒，房主可配置 10–1800 秒；题数由有序选题列表长度派生（无默认题数、无 1–100 上限），1 题可开始、0 题不能开始、所选题目须全部 ready。
 - 上传 JPEG / PNG / WebP，最大 15 MiB，限制解码像素；服务端提取 EXIF GPS、自动旋转、生成 WebP 并移除 EXIF。
 - 玩家身份 30 天，管理会话 7 天；管理 Key 只存摘要，MVP 无轮换。
+- 恢复主持人只需管理 Key：服务端按 Key 摘要查找所属房间并导航，无需房间号；Key 只放请求体，不进入 URL、二维码或浏览器存储。
 - 管理权限按房间生效；房主不参与排名，同房间管理 Cookie 不能 join / submit，其他房间可作玩家。
 - 题目 `description` 玩家可见，`notes` 仅房主可见。
 - 本题结果不自动推进；下一题 / 总成绩只由房主触发。

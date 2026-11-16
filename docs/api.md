@@ -1,6 +1,6 @@
 # TerraLens HTTP / SSE 接口说明
 
-更新日期：2026-11-14。本文描述当前后端实际实现的接口、鉴权、状态边界与错误结构，供独立前端接入。
+更新日期：2026-11-16。本文描述当前后端实际实现的接口、鉴权、状态边界与错误结构，供独立前端接入。
 
 - 共享 TypeScript 类型与 JSON Schema：`packages/contracts`（构建后位于 `packages/contracts/dist` 与 `packages/contracts/json-schema/`）。
 - 确定性路径常量：`packages/contracts/src/paths.ts` 的 `API_PATHS`。前端网络层应直接使用，不要维护临时路径表。
@@ -21,8 +21,9 @@
 | `tl_admin` | 某房间管理会话 | 7 天 | HttpOnly、SameSite=Lax、Path=/ |
 
 - 玩家身份由 `GET /api/player` 自动创建；没有注册、密码、邮箱、Guest 或找回渠道。
-- 管理 Key 只保存 SHA-256 摘要；明文只在创建 / 复制房间时返回一次。MVP 暂无 Key 轮换。
-- 管理 Cookie 按房间生效，不是全局管理员。一个浏览器同时只保留一个管理会话；登录另一个房间会替换 Cookie，但不会获得跨房间权限。
+- 管理 Key 只保存 SHA-256 摘要；明文只在创建 / 复制房间时返回一次，其余场景只通过 JSON 请求体提交，不得放入 URL、查询参数、浏览器存储、二维码或日志。MVP 暂无 Key 轮换。
+- 管理 Cookie 按房间生效，不是全局管理员。一个浏览器同时只保留一个管理会话；恢复另一个房间会替换 Cookie，但不会获得跨房间权限。
+- 恢复主持人权限只需要管理 Key：服务端按 Key 摘要查找所属房间，签发该房间的管理 Cookie，并返回应导航到的房间信息，不需要用户先知道房间号。
 - 同一浏览器对房间 A 持有效管理 Cookie 时，可以在房间 B 以玩家身份加入；在房间 A 加入 / 提交会返回 `403 host_cannot_play`。
 - 管理登录时，如果同一浏览器已有玩家身份，服务端会把该玩家从当前未结束赛次名单中移除，避免房主进入排名。
 - 局域网 HTTP 部署默认 `COOKIE_SECURE=false`；只有 HTTPS 终止后才设置 `COOKIE_SECURE=true`。
@@ -67,7 +68,8 @@
 | PATCH | `/api/player` | 玩家 Cookie | `Player` |
 | GET | `/api/rooms/:joinCode` | 公开 | `PublicRoomInfo` |
 | POST | `/api/rooms` | 公开 | `CreateRoomResponse`（201） |
-| POST | `/api/rooms/:joinCode/admin/session` | 管理 Key | `AdminLoginResponse` |
+| POST | `/api/admin/session` | 管理 Key（仅请求体） | `AdminKeyRecoveryResponse` |
+| POST | `/api/rooms/:joinCode/admin/session` | 管理 Key（旧版兼容） | `AdminLoginResponse` |
 | DELETE | `/api/rooms/:joinCode/admin/session` | 可选管理 Cookie | `AdminLogoutResponse` |
 | GET | `/api/rooms/:joinCode/admin` | 该房间管理 Cookie | `RoomAdminView` |
 | PATCH | `/api/rooms/:joinCode/settings` | 该房间管理 Cookie | `RoomAdminView` |
@@ -99,6 +101,7 @@
 import { API_PATHS } from '@terralens/contracts';
 
 API_PATHS.roomAdmin('012345');
+API_PATHS.adminSession;
 API_PATHS.roomSessionAction('012345', sessionId, 'next-question');
 API_PATHS.roomEvents('012345');
 ```
@@ -126,19 +129,18 @@ API_PATHS.roomEvents('012345');
 ```json
 {
   "settings": {
-    "questionCount": 10,
     "answerDurationSeconds": 60
   }
 }
 ```
 
-`settings` 可省略；默认 10 题、每题 60 秒（默认值，不是固定值）。创建成功返回 201、六位数字 `joinCode`、只返回一次的 `managementKey`，并设置 `tl_admin`：
+`settings` 可省略，默认每题 60 秒。房间设置不含题数：新房间从 0 题开始，题数完全由房主保存的有序选题列表长度派生，没有默认题数或 1–100 的业务上限。创建成功返回 201、六位数字 `joinCode`、只返回一次的 `managementKey`，并设置 `tl_admin`：
 
 ```json
 {
   "room": {
     "joinCode": "012345",
-    "settings": { "questionCount": 10, "answerDurationSeconds": 60 },
+    "settings": { "answerDurationSeconds": 60 },
     "questionIds": [],
     "questionCount": 0,
     "readyQuestionCount": 0,
@@ -154,21 +156,55 @@ API_PATHS.roomEvents('012345');
 
 房间号保留前导零。管理 Key 不得放入 URL、二维码或日志。
 
-### 3.3 管理登录 / 退出
+### 3.3 恢复管理会话
 
-`POST /api/rooms/:joinCode/admin/session`，请求 `{ "managementKey": "…" }`。成功设置 `tl_admin` 并返回 `{ room, adminSessionExpiresAt }`。房间不存在或 Key 错误统一返回 401 `invalid_credentials`。
+**全局 Key 恢复（推荐）**：`POST /api/admin/session`，请求体只有管理 Key：
 
-`DELETE /api/rooms/:joinCode/admin/session` 清除当前管理 Cookie 并返回 `{ "ok": true }`。
+```json
+{ "managementKey": "创建房间时保存的 Key" }
+```
+
+- 服务端对 Key 做 SHA-256 摘要后查找所属房间；不需要房间号，也不把 Key 放入 URL。
+- 成功返回 200，设置该房间的 `tl_admin`（7 天），并返回房间视图与导航信息：
+
+```json
+{
+  "room": {
+    "joinCode": "012345",
+    "settings": { "answerDurationSeconds": 60 },
+    "questionIds": [],
+    "questionCount": 0,
+    "readyQuestionCount": 0,
+    "activeSessionId": null,
+    "latestSessionId": null,
+    "createdAt": "…",
+    "updatedAt": "…"
+  },
+  "adminSessionExpiresAt": "2026-11-23T08:00:00.000Z",
+  "navigation": { "joinCode": "012345", "managePath": "/manage/012345" }
+}
+```
+
+- Key 错误或不存在统一返回 401 `invalid_credentials`，不区分“Key 不存在”与“房间不存在”。
+- 响应不回显 Key；服务端不记录请求体中的 Key。前端只在内存表单中使用，成功后应导航到 `navigation.managePath`，不要拼接带 Key 的地址。
+- 同一浏览器已有玩家身份时，恢复管理会话会把该玩家从该房间当前未结束赛次名单中移除（与旧版登录一致）。
+- 管理 Cookie 仍按房间生效：恢复房间 A 后访问房间 B 管理接口返回 403 `admin_required`；再次恢复房间 B 会替换当前管理 Cookie。
+
+**旧版按房间登录（兼容保留）**：`POST /api/rooms/:joinCode/admin/session`，请求 `{ "managementKey": "…" }`。成功设置 `tl_admin` 并返回 `{ room, adminSessionExpiresAt }`；房间不存在或 Key 错误统一返回 401 `invalid_credentials`。该端点仅为兼容已存在的客户端保留，新前端统一使用全局恢复；两者校验规则与会话签发一致。
+
+**退出**：`DELETE /api/rooms/:joinCode/admin/session` 清除当前管理 Cookie 并返回 `{ "ok": true }`。
 
 ### 3.4 房间设置与排序
 
-`PATCH /api/rooms/:joinCode/settings`，至少一个字段：
+`PATCH /api/rooms/:joinCode/settings`，请求体只接受 `answerDurationSeconds`：
 
 ```json
-{ "questionCount": 12, "answerDurationSeconds": 90 }
+{ "answerDurationSeconds": 90 }
 ```
 
-边界：`questionCount` 1–100，`answerDurationSeconds` 10–1800。进行中的赛次（`answering` / `question_result`）锁定房间设置、顺序和所用题目，修改返回 409 `room_locked`；等待阶段允许修改并同步到等待赛次。
+- `answerDurationSeconds` 边界 10–1800，默认 60。
+- **题数不是设置字段**：旧客户端的 `questionCount` 会被拒绝（`additionalProperties: false`）。题目数量恒等于 `questionIds` 有序列表长度，`RoomAdminView.questionCount` 是只读派生值，`readyQuestionCount` 是派生就绪数。
+- 进行中的赛次（`answering` / `question_result`）锁定房间设置、顺序和所用题目，修改返回 409 `room_locked`；等待阶段允许修改并同步到等待赛次。
 
 `PUT /api/rooms/:joinCode/questions/order`：
 
@@ -176,7 +212,7 @@ API_PATHS.roomEvents('012345');
 { "questionIds": ["q-b", "q-a"] }
 ```
 
-必须全部属于本房间、不得重复。创建题目不会自动加入顺序，需要显式设置。
+必须全部属于本房间、不得重复，长度不设固定上限。列表长度就是下一次赛次的题数：1 题可开始，0 题不能开始，所选题目必须全部 `ready`；进行中的赛次使用创建/同步时的列表并锁定。创建题目不会自动加入顺序，需要显式设置；未选中的草稿 / 就绪题目不会进入赛次，也不会被静默丢弃。旧数据库 `settings_json` 中遗留的 `questionCount` 会被迁移/读取时清理，历史赛次的题列表与已结算成绩不受影响。
 
 ### 3.5 复制房间
 
@@ -295,6 +331,19 @@ API_PATHS.roomEvents('012345');
 
 `me.submission` 是**本人当前题最后一次成功提交**，只按当前玩家过滤；未提交为 `null`。刷新 / 重连应使用该字段恢复 marker，不要依赖本地缓存。`submission` 不含距离 / 得分，避免反推答案。其他玩家坐标只在结果阶段公开。
 
+#### 统一揭题时间字段
+
+- `questionStartedAt`：本题**统一揭题时刻**（绝对时间）。`start` / `next-question` 成功后写入 = 动作时间 + 5 秒准备期（契约常量 `QUESTION_REVEAL_DELAY_MS`）。该字段复用现有的 `question_started_at` 列，不新增实体、不新增阶段。
+- `deadlineAt`：等于 `questionStartedAt + settings.answerDurationSeconds * 1000`；准备期**不计入**作答时长。
+- 刷新、重连、准备期晚加入都读取同一个绝对时刻，不会重新等待一轮 5 秒；晚到的客户端到点立即揭题。
+- 准备期内完整视图已下发本题 `imageUrl` 与 `description`，供客户端预加载；但 `revealed` 仍为 `false`，`locationName` / `answer` 为 `null`。客户端必须隐藏图片、题干与地图操作，只显示最长 5 秒的准备倒计时。
+- 服务端以自身时间裁决：`now < questionStartedAt` 时提交返回 409 `question_not_started`，手动结束本题同样返回 409 `question_not_started`；`SessionAdminView.canEndQuestion` 在准备期为 `false`。
+- `canEndQuestion` 只取决于“是否已过揭题时刻”（`answering` 且 `now >= questionStartedAt`），**与已提交人数无关**：零提交时揭题后同样可结束。准备期拉到的视图会缓存 `canEndQuestion=false`，客户端到点后应重新读取一次完整视图并在本地按绝对时刻解禁，最终仍以服务端 409 兜底。
+- UI 的“本题已结算 / 结果页”即 API 阶段 `question_result`；`GET /api/rooms/:joinCode/session/results` 返回的 `result` 对象只在 `question_result` / `finished` 可读。文档与验收表中“结果阶段”均指该 API 阶段名。
+- 客户端时间校准：HTTP 边界记录发出 / 收到响应的单调时刻，用 `serverNow + rtt/2` 作为最佳中点估计，并用单调时间推进（本地 `Date.now()` 偏差 / 跳变不参与判定）。高 RTT 样本**会保留**（冷启动唯一信息），不会把旧 `serverNow` 硬锚到收到时刻；客户端还会主动请求轻量 `GET /api/health`（只含 `serverNow`）重采样，尽快拿到低 RTT 样本。
+- 揭题判定只在估计时间 `>= questionStartedAt` 时发生；`uncertaintyMs`（rtt/2）只作诊断，**不因不确定而提前揭题**。全部链路都很慢时中点估计存在 rtt/2 量级固有误差（可能提前或滞后），文档不承诺绝对同步；服务端仍会拒绝揭题前提交。
+- SSE `room-state` 摘要仍是安全摘要（不含题目内容与答案），客户端收到后重新拉取完整视图。
+
 ### 5.2 提交 / 修改答案
 
 `PUT /api/rooms/:joinCode/session/submissions`：
@@ -304,6 +353,7 @@ API_PATHS.roomEvents('012345');
 ```
 
 - 只能提交当前题；`questionId` 不匹配返回 409 `question_mismatch`。
+- 揭题前（准备期，`now < questionStartedAt`）提交返回 409 `question_not_started`，不写入 / 不修改任何作答。
 - 截止前允许修改；每人每题一条记录，以最后一次成功提交为准，`revision` 递增。
 - 服务端以自身截止时间为准；即使定时器延迟，截止后提交也返回 409 `submission_closed`。
 - 响应：
@@ -346,10 +396,12 @@ Idempotency-Key: <8–200 字符，建议 UUID>
 
 | 动作 | 前置阶段 | 行为 |
 | --- | --- | --- |
-| `start` | waiting | 校验计划题数、顺序、全部题目 ready，进入第一题答题并设置服务端 deadline |
-| `end-question` | answering | 手动结束本题，进入 `question_result`；与超时结算竞争时只结算一次 |
-| `next-question` | question_result 且非最后一题 | 进入下一题答题，重新设置 deadline |
+| `start` | waiting | 校验有序题目列表非空、无重复、全部 ready（列表长度即题数），进入第一题答题：`questionStartedAt = now + 5s`，`deadlineAt = questionStartedAt + 时长`；0 题返回 409 `no_questions` |
+| `end-question` | answering 且已揭题 | 手动结束本题，进入 `question_result`；准备期返回 409 `question_not_started`；与超时结算竞争时只结算一次 |
+| `next-question` | question_result 且非最后一题 | 进入下一题答题，同样 `questionStartedAt = now + 5s`、`deadlineAt = questionStartedAt + 时长` |
 | `finish` | 最后一题 question_result | 结束赛次并记录 `endedAt` |
+
+统一揭题对阶段没有新增状态：准备期仍属于 `answering`，只是 `now < questionStartedAt`。服务端据此拒绝提交与手动结束，超时结算仍只看 `deadlineAt`；已有结果 / 幂等 / 重启恢复规则不变。
 
 等待阶段修改房间设置 / 题序会同步到等待赛次并推进 `phaseVersion`；开始后锁定。
 
@@ -414,7 +466,7 @@ Idempotency-Key: <8–200 字符，建议 UUID>
       "sessionId": "…",
       "sequence": 2,
       "phase": "finished",
-      "questionCount": 10,
+      "questionCount": 2,
       "playerCount": 5,
       "answeredPlayerCount": 4,
       "topScore": 860,
@@ -442,7 +494,7 @@ Idempotency-Key: <8–200 字符，建议 UUID>
 
 ```text
 event: room-state
-data: {"type":"room-state","roomCode":"012345","session":{"sessionId":"…","phase":"answering","phaseVersion":3,"currentIndex":0,"questionCount":10,"playerCount":4,"submissionCount":2,"serverNow":"…"}}
+data: {"type":"room-state","roomCode":"012345","session":{"sessionId":"…","phase":"answering","phaseVersion":3,"currentIndex":0,"questionCount":2,"playerCount":4,"submissionCount":2,"serverNow":"…"}}
 
 event: heartbeat
 data: {"type":"heartbeat","serverNow":"…"}

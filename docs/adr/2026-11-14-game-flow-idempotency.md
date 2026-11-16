@@ -15,7 +15,7 @@
 ## 决策
 
 1. **一房间同时最多一个未结束赛次**：应用检查 + SQLite 部分唯一索引 `game_sessions_one_unfinished_per_room` 双重保证；`question_result` 仍算未结束。
-2. **默认 60 秒，可配置**：`answerDurationSeconds` 默认 60，范围 10–1800；`questionCount` 默认 10，范围 1–100。开始赛次校验计划题数 = 有序题目数且全部 ready。
+2. **默认 60 秒，可配置**：`answerDurationSeconds` 默认 60，范围 10–1800。开始赛次校验有序题目列表非空、无重复且全部 ready。~~`questionCount` 默认 10，范围 1–100，计划题数须等于有序题目数~~——该固定题数配置已由 [2026-11-16-question-count-derived](./2026-11-16-question-count-derived.md) 取代。
 3. **等待阶段可编辑，进行中锁定**：产品原文“进行中的赛次锁定”。本实现把 waiting 视为未开始，允许调整设置 / 题序并同步等待赛次（推进 `phaseVersion`）；开始后修改设置、题序或所用题目返回 409 `room_locked` / `question_locked`。未使用的题目仍可创建 / 编辑。
 4. **服务器截止时间权威**：提交接口每次检查 `now < deadlineAt`；视图读取、加入、提交和定时器都会先触发超时结算。定时器默认 1 秒扫描；启动时也扫描。超时只把当前题置为 `question_result`，不连续跳题。
 5. **手动结束与超时共用一次结算**：两来源都通过同一 `settle` 状态转换；SQLite 事务 + `phaseVersion` CAS 保证只成功一次。

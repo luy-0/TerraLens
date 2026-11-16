@@ -64,11 +64,11 @@ export async function addQuestionViaUI(
   await dialog.locator('input[type="file"]').setInputFiles(options.filePath);
   if (options.hasGps) {
     await expect(
-      dialog.getByText('已从 EXIF 读取坐标，请核对后确认地点名称'),
+      dialog.getByText('已读取照片位置信息，请核对'),
     ).toBeVisible({ timeout: 20_000 });
   } else {
     await expect(
-      dialog.getByText('未检测到 EXIF GPS，请在地图上手动选点'),
+      dialog.getByText('照片未包含位置信息，请手动选点'),
     ).toBeVisible({ timeout: 20_000 });
   }
 

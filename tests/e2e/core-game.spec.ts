@@ -149,11 +149,12 @@ test('真实浏览器完整游戏：主持+3玩家/双手机视口、地图提�
     await expect(editor.getByLabel('内部备注')).toHaveValue(firstNote);
     await closeTopDialog(hostPage);
 
-    // 题数与时长使用真实 UI 配置（非固定 60）。
-    await hostPage.getByLabel('自定义计划题数').fill('2');
+    // 作答时长使用真实 UI 配置（非固定 60）；题数由已选题目列表派生，
+    // 当前已添加并选中 2 道题，因此本场就是 2 题，不再填写“计划题数”。
     await hostPage.getByLabel('自定义每题秒数').fill('25');
     await hostPage.getByRole('button', { name: '保存设置' }).click();
     await expect(hostPage.getByText('每题 25 秒')).toBeVisible();
+    await expect(hostPage.getByText('已就绪 2 / 2 题').first()).toBeVisible();
 
     const share = await openShareDialog(hostPage, code);
     expect(new URL(share.shareUrl).pathname).toBe(`/join/${code}`);
@@ -252,7 +253,7 @@ test('真实浏览器完整游戏：主持+3玩家/双手机视口、地图提�
     await expect(playerTwoPage.getByText(secondDescription)).toBeVisible();
     await expect(playerThreePage.getByText(secondDescription)).toBeVisible();
     await expect(
-      playerOnePage.getByLabel(/已同步|重连中 · 轮询补偿/).first(),
+      playerOnePage.getByLabel(/已同步|正在重连/).first(),
     ).toBeVisible({ timeout: 20_000 });
     await expect(playerOnePage.getByText(/00:\d{2}/).first()).toBeVisible();
 
@@ -310,6 +311,12 @@ test('真实浏览器完整游戏：主持+3玩家/双手机视口、地图提�
     await expect(hostPage.getByText('第 2 场', { exact: true })).toBeVisible();
     await hostPage.getByRole('button', { name: '开始本场' }).click();
     await expect(hostPage.getByText(firstDescription)).toBeVisible();
+    // 零提交：准备期视图里 canEndQuestion=false，揭题后必须自动恢复可结束
+    // （无提交时没有其他事件推动刷新，仍不能停在不可操作状态）。
+    await expect(hostPage.getByText(/已提交/)).toBeVisible();
+    await expect(
+      hostPage.getByRole('button', { name: '结束本题' }),
+    ).toBeEnabled({ timeout: 15_000 });
     await endQuestionFromHost(hostPage);
     await hostPage.getByRole('button', { name: '下一题' }).click();
     await expect(hostPage.getByText(secondDescription)).toBeVisible();
