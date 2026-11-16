@@ -329,3 +329,27 @@
 - 本次部署**未运行完整 E2E**，也未重跑功能测试；上线验证仅限上述只读健康 / 静态资源 / 瓦片 / 局域网与 Tailscale 访问检查。
 - 首次启动后父 shell（PID 38565）已是 PPID=1 的独立 shell；为确保彻底脱离 shell，对其发 SIGTERM，Node（nohup，忽略 SIGHUP）由 PID 1 接管并继续监听，随后复验全部访问项仍通过。
 - 部署记录提交为本地 docs 提交，未 push。
+
+## 15. 地点简介文本级格式补丁（2026-11-16）
+
+- 范围：仅收敛已落盘的 `apps/web/src/components/room/location-intro-format.ts` 局部 remark AST 插件与对应 web 单测；不新增格式、不改契约、不改服务端、不重写 micromark。
+- 语义（只此三项）：`_文字_` 与 `*文字*` → `em`（下划线允许中文/标点紧邻，ASCII 字母数字紧邻的 `snake_case` 保留字面量）；`==文字==` → `mark`；正文单个换行 → `br`。
+- 安全边界不变：`skipHtml` 保留 raw HTML 不渲染，链接继续走 `defaultUrlTransform` + 本项目协议白名单，不使用 `innerHTML` / `dangerouslySetInnerHTML`；`inlineCode` / `code` 与 URL 字段不进入文本扫描。
+
+### 15.1 本轮实际执行（含真实退出码）
+
+| 步骤 | 结果 | 证据 |
+| --- | --- | --- |
+| `pnpm exec vitest run src/components/room/location-intro.test.tsx`（apps/web） | **exit 0**；Test Files 1 passed (1)，Tests 11 passed (11) | `<LOCAL_TEMP_PATH>`（首次运行 `vitest-run1.log` 为 exit 1，测试断言口径修正后复跑通过） |
+| `pnpm typecheck` | **exit 0**（contracts + web + server） | `typecheck-after.log`（修复前 `typecheck-before.log` 为 exit 1，3 处 `openCell.char` 可能为 null 的 TS 报错） |
+| `pnpm build` | **exit 0**（contracts → web → server） | `build.log` |
+| `git diff --check` | **exit 0**（无空白错误） | `diff-check.log` |
+
+- 新增覆盖点：独立 `_斜体_` 与 `*斜体*` 为 `em`；中文紧邻“这里是_斜体_说明”；`==高亮==` 为 `mark`；正文单换行为 `br`；中文三项组合；`snake_case_value`、行内代码与代码块中的 `_` / `==` 保持字面量；链接 href 与裸 URL 中的 `_` / `==` 不被改写；原 raw HTML 与危险 URL 断言保持通过。
+- 修复内容仅为 `splitAround` 的位置类型收敛（`char: number | null` → 先判空再参与切片运算，`char === 0` 边界不再被真值判断吞掉）。`BARE_URL_PATTERN` 经字节核对为单层转义（`:\/\/`），未做改动。
+
+### 15.2 明确的未运行边界与已知限制
+
+- 未运行 `pnpm test:server`、后端 suite、`pnpm test:e2e` 或任何网络测试；本轮不产生后端 / E2E 结论。
+- 未 commit、未 push、未部署；生产 Node（PID 38567）与 MapTiler（3650）未触碰。
+- 已知限制（不属于本补丁范围）：裸 URL 中形如 `/…/_a_` 的下划线短语会被 micromark 在插件之前解析为 `em`，插件自身不会在 URL 区间内新建标记；`_a_` 两侧为字母数字（如 `snake_case_value`）时保持字面量。

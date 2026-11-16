@@ -86,3 +86,100 @@ describe("LocationIntro", () => {
     expect(container.childElementCount).toBe(0);
   });
 });
+
+describe("LocationIntro 文本级格式（斜体 / mark / 换行）", () => {
+  it("_斜体_ 与 *斜体* 都渲染为 em", () => {
+    const { container } = render(
+      <LocationIntro source={"独立_斜体_与*斜体*为 em"} />,
+    );
+    const emphasized = [...container.querySelectorAll("em")].map(
+      (node) => node.textContent,
+    );
+    expect(emphasized).toEqual(["斜体", "斜体"]);
+    expect(container.textContent).not.toContain("_");
+    expect(container.textContent).not.toContain("*");
+  });
+
+  it("中文紧邻下划线“这里是_斜体_说明”正常渲染", () => {
+    const { container, getByText } = render(
+      <LocationIntro source={"这里是_斜体_说明"} />,
+    );
+    expect(getByText("斜体").tagName).toBe("EM");
+    expect(container.textContent).toBe("这里是斜体说明");
+  });
+
+  it("==高亮== 渲染为 mark", () => {
+    const { container, getByText } = render(
+      <LocationIntro source={"重点==高亮==内容"} />,
+    );
+    expect(getByText("高亮").tagName).toBe("MARK");
+    expect(container.textContent).toBe("重点高亮内容");
+  });
+
+  it("正文中的单个换行渲染为 br", () => {
+    const { container } = render(
+      <LocationIntro source={"第一行\n第二行"} />,
+    );
+    expect(container.querySelectorAll("br")).toHaveLength(1);
+    // hast 会在 <br> 后追加一个换行文本节点，比较时忽略空白。
+    expect(container.querySelector("p")?.textContent?.replace(/\s+/g, "")).toBe(
+      "第一行第二行",
+    );
+  });
+
+  it("中文斜体、高亮与换行三项组合", () => {
+    const { container } = render(
+      <LocationIntro source={"这里是_斜体_说明，==高亮==在此\n第二行继续"} />,
+    );
+    expect(container.querySelector("em")?.textContent).toBe("斜体");
+    expect(container.querySelector("mark")?.textContent).toBe("高亮");
+    expect(container.querySelectorAll("br")).toHaveLength(1);
+    expect(container.textContent?.replace(/\s+/g, "")).toBe(
+      "这里是斜体说明，高亮在此第二行继续",
+    );
+  });
+
+  it("snake_case 与代码片段中的 _ / == 保持字面量", () => {
+    const { container, getByText } = render(
+      <LocationIntro
+        source={[
+          "字段 snake_case_value 保持原样，行内 `_a_` 与 `==b==` 也保持原样。",
+          "",
+          "```",
+          "code_block _c_ ==d==",
+          "```",
+        ].join("\n")}
+      />,
+    );
+
+    expect(container.querySelector("em")).toBeNull();
+    expect(container.querySelector("mark")).toBeNull();
+    expect(getByText("snake_case_value", { exact: false })).not.toBeNull();
+    expect(container.textContent).toContain("snake_case_value");
+    expect(container.querySelector("code")?.textContent).toBe("_a_");
+    expect(container.textContent).toContain("==b==");
+    expect(container.querySelector("pre")?.textContent).toContain(
+      "code_block _c_ ==d==",
+    );
+  });
+
+  it("链接 URL 字段与裸 URL 中的 _ / == 不被改写", () => {
+    const { container } = render(
+      <LocationIntro
+        source={"见 [链接](https://example.com/a_b_c?q=1_2) 与 https://example.com/snake_case_value?a==b 和 _斜体_ 说明"}
+      />,
+    );
+
+    expect(container.querySelector("a")?.getAttribute("href")).toBe(
+      "https://example.com/a_b_c?q=1_2",
+    );
+    // 裸 URL 内的 `_` / `==` 保持字面量，只有 URL 之外的 `_斜体_` 变 em。
+    expect(container.textContent).toContain(
+      "https://example.com/snake_case_value?a==b",
+    );
+    expect(
+      [...container.querySelectorAll("em")].map((node) => node.textContent),
+    ).toEqual(["斜体"]);
+    expect(container.querySelector("mark")).toBeNull();
+  });
+});

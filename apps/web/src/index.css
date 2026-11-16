@@ -166,6 +166,17 @@
 .location-intro em {
   font-style: italic;
 }
+/* `==高亮==`：亮色/暗色都保持可读的底色 + 前景色。 */
+.location-intro mark {
+  background: color-mix(in oklch, var(--primary) 22%, var(--background));
+  border-radius: 0.2rem;
+  color: var(--foreground);
+  padding: 0.05em 0.2em;
+}
+.dark .location-intro mark {
+  background: color-mix(in oklch, var(--primary) 32%, var(--background));
+  color: var(--foreground);
+}
 .location-intro a {
   color: var(--primary);
   text-decoration: underline;

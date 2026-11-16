@@ -5,11 +5,15 @@ import Markdown, {
 
 import { cn } from "@/lib/utils";
 
+import { remarkLocationIntroFormat } from "./location-intro-format";
+
 /**
  * 地点简介的安全 Markdown 渲染。
  *
  * 只允许常用排版元素；不启用 raw HTML，也不使用 dangerouslySetInnerHTML。
  * 链接仅放行 http/https/mailto 与站内相对地址，危险协议直接降级为纯文本。
+ * 文本级扩展（中文紧邻 `_斜体_`、`==高亮==`、单换行 <br>）见
+ * `location-intro-format.ts`：只改 mdast，不接触 raw HTML 与 URL 字段。
  */
 const ALLOWED_ELEMENTS = [
   "p",
@@ -24,6 +28,7 @@ const ALLOWED_ELEMENTS = [
   "li",
   "strong",
   "em",
+  "mark",
   "a",
   "blockquote",
   "hr",
@@ -89,6 +94,7 @@ export function LocationIntro({
     <div className={cn("location-intro", className)}>
       <Markdown
         allowedElements={ALLOWED_ELEMENTS}
+        remarkPlugins={[remarkLocationIntroFormat]}
         skipHtml
         urlTransform={safeUrlTransform}
         components={components}

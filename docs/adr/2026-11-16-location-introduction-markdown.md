@@ -33,3 +33,18 @@
   与数据库列无需迁移。
 - 前端链接与标题渲染边界需要测试覆盖；E2E 断言不得再以简介文本作为“答题已开始”
   的判定，应改用题目图片或阶段。
+
+## 补充：文本级格式补丁（2026-11-16）
+
+在上述安全 Markdown 基础上，前端只额外支持这三项文本级语义（`location-intro-format.ts`
+局部 remark AST 插件，运行于 `remark-rehype` 之前，只改 mdast、不引入 raw HTML）：
+
+1. `_文字_` 与 `*文字*` 渲染为 `em`。下划线允许中文/标点紧邻（如“这里是_斜体_说明”）；
+   ASCII 字母数字紧邻的下划线保持字面量，因此 `snake_case_value` 不被拆分。
+2. `==文字==` 渲染为 `mark`（emphasis 节点 + `data.hName = "mark"`），明暗两套样式见
+   `apps/web/src/index.css`。
+3. 正文中的单个换行渲染为 `br`。
+
+边界：不扩张其它嵌套 Markdown 或转义语法；`inlineCode` / `code` 内容与 link / image 的
+URL 字段不进入文本扫描，裸 URL 区间不被插件改写；`skipHtml` 与
+`defaultUrlTransform` + 协议白名单保持不变，不使用 `innerHTML`。
