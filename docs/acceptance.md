@@ -309,3 +309,23 @@
 - 未运行 `pnpm test:e2e`（`core-game`、`player-result-layout`、`question-reveal` 未在本轮窗口重跑）；E2E 结果不得视为已通过。
 - 未做实体手机扫码、现场投影仪与跨设备肉眼校准。
 - 第 1–13 节历史结论（含第 13 节部署记录与第 12 节待验证项）保持原样，不回写。
+
+### 14.3 本迭代生产部署记录（2026-11-16 17:17）
+
+| 项目 | 实际值 |
+| --- | --- |
+| 代码提交 | `33130d1` feat: 将地点简介改为答案阶段展示并支持Markdown（本地，未 push） |
+| 旧服务 | PID 30676（`node apps/server/dist/index.js`，cwd 仓库根）已按只读核实后精确 SIGINT，约 1s 内正常退出 |
+| 新服务 | PID **38567**，`NODE_ENV=production`、`HOST=0.0.0.0`、`PORT=3000`、`COOKIE_SECURE=false`、`DATABASE_PATH=<PROJECT_ROOT>/data/terralens.sqlite`、`STORAGE_DIR=<PROJECT_ROOT>/data/uploads`、`MAPS_DIR=<PROJECT_ROOT>/apps/web/public/maps`、`MAPTILER_ORIGIN=http://127.0.0.1:3650`，仅 `WEB_DIST_DIR` 换为新 release；PPID=1，已脱离 shell |
+| DB 一致性备份 | `data/backups/20261116-171726/terralens.sqlite`（better-sqlite3 `backup` API，非 `cp` 主文件 / WAL） |
+| 备份校验 | `quick_check` ok、`integrity_check` ok、`foreign_key_check` 0 行；业务计数 rooms 6、questions 6、game_sessions 3、submissions 4、image_assets 4、players 4、admin_sessions 8、`__drizzle_migrations` 4，与主库一致（`verify.log`） |
+| 新 Web release | `data/releases/20261116-171726/web`（复制自 `apps/web/dist`，8 个文件 diff 与 sha256 逐文件一致；入口 `/assets/index-btR1hR3Z.js`、`/assets/index-DVnfN_Uz.css`） |
+| 迁移 | 本迭代未新增迁移；启动后 `__drizzle_migrations` 仍为 4 |
+| 日志 | `data/deploy-logs/server-20261116-171726.log`（ignored） |
+| 基本访问 | `/api/health` 200 `{"status":"ok"}`、`/` 200、新 JS 200、新 CSS 200、`/map-tiles/0/0/0` 200 `application/x-protobuf` 64821B、`/admin` 404、`http://<TAILSCALE_IP>:3000/` 200、`http://<TAILSCALE_IP>:3000/api/health` 200 |
+| 数据写入 | 部署前后业务表计数不变；未在生产创建房间或写入测试数据 |
+| MapTiler | 未启动、未重启，仅只读访问 `127.0.0.1:3650` |
+
+- 本次部署**未运行完整 E2E**，也未重跑功能测试；上线验证仅限上述只读健康 / 静态资源 / 瓦片 / 局域网与 Tailscale 访问检查。
+- 首次启动后父 shell（PID 38565）已是 PPID=1 的独立 shell；为确保彻底脱离 shell，对其发 SIGTERM，Node（nohup，忽略 SIGHUP）由 PID 1 接管并继续监听，随后复验全部访问项仍通过。
+- 部署记录提交为本地 docs 提交，未 push。
