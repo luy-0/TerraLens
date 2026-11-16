@@ -56,12 +56,16 @@ export const RoomSettingsSchema = Type.Object(
       description:
         '是否允许玩家在答题地图中使用城市搜索定位视角；只移动视野，不选择或提交坐标。默认 false。',
     }),
+    enablePreciseSearch: Type.Boolean({
+      description:
+        '是否允许玩家在答题地图中联网搜索精确地点定位视角；必定同时包含城市搜索。只移动视野，不选择或提交坐标。默认 false。',
+    }),
   },
   {
     $id: 'RoomSettings',
     additionalProperties: false,
     description:
-      '房间 / 赛次设置。进行中的赛次会锁定设置；题数由有序选题列表派生，不保存在设置中。旧数据缺少 enableCitySearch 时按 false 处理。',
+      '房间 / 赛次设置。进行中的赛次会锁定设置；题数由有序选题列表派生，不保存在设置中。旧数据缺少 enableCitySearch 时按 false 处理；缺少 enablePreciseSearch 时按 false 处理，且精确搜索开启时城市搜索必定开启。',
   },
 );
 
@@ -120,6 +124,7 @@ export const MAX_ANSWER_DURATION_SECONDS = 1800;
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   answerDurationSeconds: DEFAULT_ANSWER_DURATION_SECONDS,
   enableCitySearch: false,
+  enablePreciseSearch: false,
 };
 
 export const PLAYER_SESSION_TTL_DAYS = 30;

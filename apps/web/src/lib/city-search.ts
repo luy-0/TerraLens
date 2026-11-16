@@ -29,6 +29,18 @@ export interface CitySearchResult {
 }
 
 export const CITY_SEARCH_RESULT_LIMIT = 8;
+/** 选中城市只把地图移到城市范围。 */
+export const CITY_SEARCH_ZOOM = 9.6;
+/** 选中精确地点移到更近的街道范围。 */
+export const PRECISE_SEARCH_ZOOM = 14;
+
+/** 搜索面板回传的定位目标；只用于地图 flyTo。 */
+export interface CitySearchSelection {
+  id: string;
+  lon: number;
+  lat: number;
+  zoom: number;
+}
 
 function normalizeText(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, "");
@@ -144,4 +156,13 @@ export function shouldEnableCitySearch(
   canAnswer: boolean,
 ): boolean {
   return sessionEnabled && canAnswer;
+}
+
+/** 精确搜索必定包含城市搜索：两者都开启且可作答时才生效。 */
+export function shouldEnablePreciseSearch(
+  citySearchEnabled: boolean,
+  preciseSearchEnabled: boolean,
+  canAnswer: boolean,
+): boolean {
+  return citySearchEnabled && preciseSearchEnabled && canAnswer;
 }

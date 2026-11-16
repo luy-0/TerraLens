@@ -117,6 +117,7 @@ function toUiSettings(
   return {
     answerSeconds: settings.answerDurationSeconds,
     enableCitySearch: settings.enableCitySearch,
+    enablePreciseSearch: settings.enablePreciseSearch,
     questionIds: [...questionIds],
   };
 }
@@ -151,6 +152,7 @@ function toUiSession(
     version: session.phaseVersion,
     answerSeconds: session.settings.answerDurationSeconds,
     enableCitySearch: session.settings.enableCitySearch,
+    enablePreciseSearch: session.settings.enablePreciseSearch,
     startedAt: session.startedAt,
     finishedAt: session.endedAt,
     deadlineAt: session.deadlineAt,
@@ -551,6 +553,7 @@ export const httpApi: TerraLensApi = {
     const body: UpdateRoomSettingsRequest = {
       answerDurationSeconds: settings.answerSeconds,
       enableCitySearch: settings.enableCitySearch,
+      enablePreciseSearch: settings.enablePreciseSearch,
     };
     const response = await request<RoomAdminView>(paths.roomSettings(code), {
       method: "PATCH",

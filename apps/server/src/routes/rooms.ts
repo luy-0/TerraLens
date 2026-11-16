@@ -62,6 +62,12 @@ function assertStrictRoomSettingsTypes(settings: unknown): void {
   ) {
     throw badRequest('enableCitySearch 必须是布尔值。');
   }
+  if (
+    'enablePreciseSearch' in record &&
+    typeof record.enablePreciseSearch !== 'boolean'
+  ) {
+    throw badRequest('enablePreciseSearch 必须是布尔值。');
+  }
 }
 
 /**

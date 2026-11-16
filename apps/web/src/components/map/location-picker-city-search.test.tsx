@@ -7,10 +7,11 @@
  * 真实组件代码，不是对实现内部状态的空跑断言。
  */
 import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CitySearchPlace } from "@/lib/city-search";
+import { PRECISE_SEARCH_DEBOUNCE_MS } from "./city-search-control";
 
 const { mockMap } = vi.hoisted(() => ({
   mockMap: {
@@ -69,6 +70,9 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("LocationPicker 城市搜索", () => {
@@ -176,5 +180,63 @@ describe("LocationPicker 城市搜索", () => {
     expect(
       screen.queryByRole("button", { name: "搜索城市定位地图视野" }),
     ).toBeNull();
+  });
+
+  it("精确地点只 flyTo 到约 14 级，已有坐标与标记保持不变且不触发 onChange", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          features: [
+            {
+              geometry: { coordinates: [120.14, 30.24] },
+              properties: {
+                name: "西湖",
+                osm_type: "N",
+                osm_id: "west-lake",
+                city: "杭州市",
+                state: "浙江省",
+              },
+            },
+          ],
+        }),
+      }),
+    );
+    const onChange = vi.fn();
+    const value = { lon: 116.4, lat: 39.9 };
+    render(
+      <LocationPicker
+        value={value}
+        onChange={onChange}
+        citySearchEnabled
+        citySearchPreciseEnabled
+        citySearchResetKey="question-1"
+        citySearchPlaces={PLACES}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "搜索城市定位地图视野" }),
+    );
+    fireEvent.change(screen.getByRole("combobox", { name: "搜索城市" }), {
+      target: { value: "西湖" },
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(PRECISE_SEARCH_DEBOUNCE_MS);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    fireEvent.click(screen.getByRole("option", { name: /西湖/ }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(mockMap.flyTo).toHaveBeenCalledWith(
+      expect.objectContaining({ center: [120.14, 30.24], zoom: 14 }),
+    );
+    // 选点与坐标显示原样保留，搜索只移动视野。
+    expect(screen.getByText("39.90000, 116.40000")).toBeTruthy();
+    expect(screen.queryByTitle("所选位置")).toBeTruthy();
   });
 });

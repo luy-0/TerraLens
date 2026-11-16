@@ -68,12 +68,18 @@ export const UpdateRoomSettingsRequestSchema = Type.Object(
           '是否允许玩家在答题地图中使用城市搜索定位视角。只移动视野，不选择或提交坐标。',
       }),
     ),
+    enablePreciseSearch: Type.Optional(
+      Type.Boolean({
+        description:
+          '是否允许玩家在答题地图中联网搜索精确地点定位视角；开启时同时开启城市搜索。只移动视野，不选择或提交坐标。',
+      }),
+    ),
   },
   {
     $id: 'UpdateRoomSettingsRequest',
     additionalProperties: false,
     description:
-      '房间设置包含作答时长与城市搜索开关；题数由有序选题列表派生。至少应提供一个字段，未提供字段保持原值。',
+      '房间设置包含作答时长、城市搜索与精确搜索开关；题数由有序选题列表派生。至少应提供一个字段，未提供字段保持原值。enablePreciseSearch=true 会同时开启 enableCitySearch；关闭 enableCitySearch 且未显式提供 enablePreciseSearch=true 时精确搜索一并关闭。',
   },
 );
 
@@ -104,7 +110,7 @@ export const CreateRoomRequestSchema = Type.Object(
     $id: 'CreateRoomRequest',
     additionalProperties: false,
     description:
-      '可选覆盖默认设置；默认每题 60 秒、城市搜索关闭。题数由房主保存的有序选题列表派生，新房间初始为 0 题。',
+      '可选覆盖默认设置；默认每题 60 秒、城市搜索与精确搜索关闭。题数由房主保存的有序选题列表派生，新房间初始为 0 题。',
   },
 );
 

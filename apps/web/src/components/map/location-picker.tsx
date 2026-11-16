@@ -51,6 +51,10 @@ type LocationPickerProps = {
   hint?: string;
   /** 仅开启且处于允许作答状态时由父组件传入 true。 */
   citySearchEnabled?: boolean;
+  /** 精确搜索（联网）是否可用；开启时必定同时启用城市搜索。 */
+  citySearchPreciseEnabled?: boolean;
+  /** 切题等外部重置信号；变化时取消进行中的精确搜索。 */
+  citySearchResetKey?: string;
   /** 测试 / 嵌入时可注入清单；默认使用构建期打包的本地城市清单。 */
   citySearchPlaces?: readonly CitySearchPlace[];
 };
@@ -187,6 +191,8 @@ export function LocationPicker({
   initialZoom = 4,
   hint,
   citySearchEnabled = false,
+  citySearchPreciseEnabled = false,
+  citySearchResetKey,
   citySearchPlaces = defaultCitySearchPlaces,
 }: LocationPickerProps) {
   const [citySearchTarget, setCitySearchTarget] =
@@ -285,12 +291,14 @@ export function LocationPicker({
         <div className="absolute top-2.5 right-2.5 z-10">
           <CitySearchControl
             places={citySearchPlaces}
-            onSelect={(place) =>
+            preciseEnabled={citySearchPreciseEnabled}
+            resetKey={citySearchResetKey}
+            onSelect={(target) =>
               setCitySearchTarget((current) => ({
-                id: place.id,
-                lon: place.lon,
-                lat: place.lat,
-                zoom: 9.6,
+                id: target.id,
+                lon: target.lon,
+                lat: target.lat,
+                zoom: target.zoom,
                 nonce: (current?.nonce ?? 0) + 1,
               }))
             }

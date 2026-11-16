@@ -3,12 +3,19 @@
  * 城市搜索面板的真实交互：打开 / 输入 / 键盘选择 / 点击选择 / 空结果 / 取消。
  * 组件本身没有选点或提交回调，选中只通过 `onSelect(place)` 交给地图定位。
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { CitySearchPlace } from "@/lib/city-search";
+import {
+  CITY_SEARCH_ZOOM,
+  PRECISE_SEARCH_ZOOM,
+  type CitySearchPlace,
+} from "@/lib/city-search";
+import {
+  PRECISE_SEARCH_DEBOUNCE_MS,
+  CitySearchControl,
+} from "./city-search-control";
 
-import { CitySearchControl } from "./city-search-control";
 
 const PLACES: CitySearchPlace[] = [
   {
@@ -46,10 +53,13 @@ const PLACES: CitySearchPlace[] = [
   },
 ];
 
-function renderControl(onSelect = vi.fn()) {
+function renderControl(
+  onSelect = vi.fn(),
+  props: { preciseEnabled?: boolean; resetKey?: string } = {},
+) {
   render(
     <div style={{ position: "relative" }}>
-      <CitySearchControl places={PLACES} onSelect={onSelect} />
+      <CitySearchControl places={PLACES} onSelect={onSelect} {...props} />
     </div>,
   );
   return { onSelect };
@@ -90,7 +100,12 @@ describe("CitySearchControl", () => {
     fireEvent.click(option);
 
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect).toHaveBeenCalledWith(PLACES[0]);
+    expect(onSelect).toHaveBeenCalledWith({
+      id: "city:hz",
+      lon: 120.15,
+      lat: 30.28,
+      zoom: CITY_SEARCH_ZOOM,
+    });
     expect(screen.queryByTestId("city-search-panel")).toBeNull();
   });
 
@@ -105,7 +120,12 @@ describe("CitySearchControl", () => {
     expect(options[1]?.getAttribute("aria-selected")).toBe("true");
 
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(onSelect).toHaveBeenCalledWith(PLACES[1]);
+    expect(onSelect).toHaveBeenCalledWith({
+      id: "city:hu",
+      lon: 120.09,
+      lat: 30.89,
+      zoom: CITY_SEARCH_ZOOM,
+    });
 
     const inputAgain = openPanel();
     fireEvent.change(inputAgain, { target: { value: "浙江" } });
@@ -160,7 +180,12 @@ describe("CitySearchControl", () => {
     // 组词结束后同一个 Enter 才是真正的确认。
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect).toHaveBeenCalledWith(PLACES[0]);
+    expect(onSelect).toHaveBeenCalledWith({
+      id: "city:hz",
+      lon: 120.15,
+      lat: 30.28,
+      zoom: CITY_SEARCH_ZOOM,
+    });
   });
 
   it("按省份 / 别名匹配时展示城市名与省份", () => {
@@ -169,6 +194,262 @@ describe("CitySearchControl", () => {
     const option = screen.getByRole("option", { name: /成都市/ });
     expect(option.textContent).toContain("四川");
     fireEvent.click(option);
-    expect(onSelect).toHaveBeenCalledWith(PLACES[2]);
+    expect(onSelect).toHaveBeenCalledWith({
+      id: "city:cd",
+      lon: 104.07,
+      lat: 30.67,
+      zoom: CITY_SEARCH_ZOOM,
+    });
+  });
+});
+
+type Feature = {
+  geometry: { coordinates: [number, number] };
+  properties: Record<string, unknown>;
+};
+
+function feature(
+  name: string,
+  lon: number,
+  lat: number,
+  properties: Record<string, unknown> = {},
+): Feature {
+  return {
+    geometry: { coordinates: [lon, lat] },
+    properties: { name, osm_type: "N", osm_id: name, ...properties },
+  };
+}
+
+function okResponse(features: Feature[]) {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({ features }),
+  } as unknown as Response;
+}
+
+async function settle(ms = PRECISE_SEARCH_DEBOUNCE_MS) {
+  await act(async () => {
+    vi.advanceTimersByTime(ms);
+    // 让 debounce 回调内的 fetch promise 与 React 更新落地。
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+describe("CitySearchControl 精确搜索", () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("未开启精确搜索时只查本地城市，绝不请求 Photon", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { onSelect } = renderControl();
+    const input = openPanel();
+    fireEvent.change(input, { target: { value: "杭州" } });
+    await settle(PRECISE_SEARCH_DEBOUNCE_MS * 3);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("option", { name: /杭州市/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("option", { name: /杭州市/ }));
+    expect(onSelect).toHaveBeenCalledWith({
+      id: "city:hz",
+      lon: 120.15,
+      lat: 30.28,
+      zoom: CITY_SEARCH_ZOOM,
+    });
+  });
+
+  it("开启精确搜索后合并本地城市与联网地点，选地点按精确级别 flyTo", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        okResponse([
+          feature("西湖", 120.14, 30.24, {
+            district: "西湖区",
+            city: "杭州市",
+            state: "浙江省",
+            country: "中国",
+          }),
+        ]),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { onSelect } = renderControl(vi.fn(), { preciseEnabled: true });
+    const input = openPanel();
+    fireEvent.change(input, { target: { value: "杭州" } });
+    await settle();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const calledUrl = String(fetchMock.mock.calls[0]?.[0]);
+    expect(calledUrl).toContain("photon.komoot.io/api/");
+    expect(calledUrl).toContain("q=%E6%9D%AD%E5%B7%9E");
+    expect(calledUrl).toContain("limit=8");
+
+    // 本地城市候选保留，同时展示联网地点的名称 + 简短行政区地址。
+    expect(screen.getByTestId("city-search-option-city:hz")).toBeTruthy();
+    const precise = screen.getByRole("option", { name: /西湖/ });
+    expect(precise.textContent).toContain("西湖区 · 杭州市 · 浙江省 · 中国");
+
+    fireEvent.click(precise);
+    expect(onSelect).toHaveBeenCalledWith({
+      id: "precise:N-西湖-120.14000,30.24000",
+      lon: 120.14,
+      lat: 30.24,
+      zoom: PRECISE_SEARCH_ZOOM,
+    });
+    expect(screen.queryByTestId("city-search-panel")).toBeNull();
+  });
+
+  it("联网失败时保留本地城市候选并明确提示", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 503,
+        json: async () => ({}),
+      } as unknown as Response),
+    );
+
+    const { onSelect } = renderControl(vi.fn(), { preciseEnabled: true });
+    const input = openPanel();
+    fireEvent.change(input, { target: { value: "杭州" } });
+    await settle();
+
+    expect(
+      screen.getByTestId("city-search-precise-error").textContent,
+    ).toContain("联网精确搜索暂不可用");
+    expect(screen.getByRole("option", { name: /杭州市/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("option", { name: /杭州市/ }));
+    expect(onSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "city:hz", zoom: CITY_SEARCH_ZOOM }),
+    );
+  });
+
+  it("换词后旧请求迟到不闪回旧结果", async () => {
+    vi.useFakeTimers();
+    const pending: Array<{
+      url: string;
+      resolve: (response: Response) => void;
+    }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        return new Promise<Response>((resolve) => {
+          pending.push({ url: String(url), resolve });
+        });
+      }),
+    );
+
+    renderControl(vi.fn(), { preciseEnabled: true });
+    const input = openPanel();
+    fireEvent.change(input, { target: { value: "旧词" } });
+    await settle();
+    expect(pending).toHaveLength(1);
+
+    fireEvent.change(input, { target: { value: "新词" } });
+    await settle();
+    expect(pending).toHaveLength(2);
+
+    // 新请求先返回，旧请求随后迟到。
+    await act(async () => {
+      pending[1]?.resolve(okResponse([feature("新地点", 121.5, 31.2)]));
+      await Promise.resolve();
+    });
+    expect(screen.getByRole("option", { name: /新地点/ })).toBeTruthy();
+
+    await act(async () => {
+      pending[0]?.resolve(okResponse([feature("旧地点", 100.1, 20.1)]));
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole("option", { name: /旧地点/ })).toBeNull();
+    expect(screen.getByRole("option", { name: /新地点/ })).toBeTruthy();
+  });
+
+  it("关闭面板会取消请求，重新打开不显示旧结果", async () => {
+    vi.useFakeTimers();
+    let resolveFetch: ((response: Response) => void) | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveFetch = resolve;
+          }),
+      ),
+    );
+
+    renderControl(vi.fn(), { preciseEnabled: true });
+    const input = openPanel();
+    fireEvent.change(input, { target: { value: "西湖" } });
+    await settle();
+    expect(resolveFetch).toBeTypeOf("function");
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByTestId("city-search-panel")).toBeNull();
+
+    await act(async () => {
+      resolveFetch?.(okResponse([feature("迟到的西湖", 120.14, 30.24)]));
+      await Promise.resolve();
+    });
+
+    const reopened = openPanel();
+    expect(screen.queryByRole("option", { name: /迟到的西湖/ })).toBeNull();
+    expect((reopened as HTMLInputElement).value).toBe("");
+  });
+
+  it("切题（resetKey 变化）取消旧请求，迟到结果不显示", async () => {
+    vi.useFakeTimers();
+    const pending: Array<(response: Response) => void> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            pending.push(resolve);
+          }),
+      ),
+    );
+
+    const result = render(
+      <div style={{ position: "relative" }}>
+        <CitySearchControl
+          places={PLACES}
+          preciseEnabled
+          resetKey="question-1"
+          onSelect={vi.fn()}
+        />
+      </div>,
+    );
+    const input = openPanel();
+    fireEvent.change(input, { target: { value: "西湖" } });
+    await settle();
+    expect(pending).toHaveLength(1);
+
+    result.rerender(
+      <div style={{ position: "relative" }}>
+        <CitySearchControl
+          places={PLACES}
+          preciseEnabled
+          resetKey="question-2"
+          onSelect={vi.fn()}
+        />
+      </div>,
+    );
+    await act(async () => {
+      pending[0]?.(okResponse([feature("上一题地点", 110.1, 25.1)]));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole("option", { name: /上一题地点/ })).toBeNull();
   });
 });

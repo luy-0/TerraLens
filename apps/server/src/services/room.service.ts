@@ -217,15 +217,32 @@ export class RoomService {
   ): RoomSettings {
     if (
       patch.answerDurationSeconds === undefined &&
-      patch.enableCitySearch === undefined
+      patch.enableCitySearch === undefined &&
+      patch.enablePreciseSearch === undefined
     ) {
       throw badRequest('至少需要提供一项房间设置字段。');
     }
     const normalized = normalizeRoomSettings(base);
+    let enableCitySearch =
+      patch.enableCitySearch ?? normalized.enableCitySearch;
+    let enablePreciseSearch =
+      patch.enablePreciseSearch ?? normalized.enablePreciseSearch;
+    if (patch.enablePreciseSearch === true) {
+      // 精确搜索必定包含城市搜索；与显式 city=false 同时出现时以精确搜索为准。
+      enableCitySearch = true;
+      enablePreciseSearch = true;
+    } else if (patch.enableCitySearch === false) {
+      // 关闭城市搜索时，若没有显式请求精确搜索，则精确搜索一并关闭。
+      enableCitySearch = false;
+      enablePreciseSearch = false;
+    } else if (enablePreciseSearch) {
+      enableCitySearch = true;
+    }
     const merged: RoomSettings = {
       answerDurationSeconds:
         patch.answerDurationSeconds ?? normalized.answerDurationSeconds,
-      enableCitySearch: patch.enableCitySearch ?? normalized.enableCitySearch,
+      enableCitySearch,
+      enablePreciseSearch,
     };
     validateSettings(merged);
     return merged;
@@ -237,7 +254,8 @@ export class RoomService {
   } {
     const hasPatch =
       patch.answerDurationSeconds !== undefined ||
-      patch.enableCitySearch !== undefined;
+      patch.enableCitySearch !== undefined ||
+      patch.enablePreciseSearch !== undefined;
     const settings = hasPatch
       ? this.mergeSettings(DEFAULT_ROOM_SETTINGS, patch)
       : { ...DEFAULT_ROOM_SETTINGS };
@@ -390,13 +408,15 @@ export class RoomService {
 }
 
 /**
- * 房间设置只保留作答时长与城市搜索开关。旧数据库的 settings JSON 可能带有
- * questionCount 等已废弃字段或缺少 enableCitySearch：读取时丢弃未知字段、
- * 缺失的城市搜索开关规范化为 false，保证响应符合当前契约且历史数据可用。
+ * 房间设置只保留作答时长、城市搜索与精确搜索开关。旧数据库的 settings JSON
+ * 可能带有 questionCount 等已废弃字段或缺少搜索开关：读取时丢弃未知字段、
+ * 缺失开关规范化为 false；精确搜索开启时城市搜索必定开启。
  */
 export function normalizeRoomSettings(raw: unknown): RoomSettings {
   const source = (raw ?? {}) as Partial<Record<string, unknown>>;
   const duration = source.answerDurationSeconds;
+  // 只有显式 true 才开启；缺失、旧数据或非法类型一律按 false 处理。
+  const enablePreciseSearch = source.enablePreciseSearch === true;
   return {
     answerDurationSeconds:
       typeof duration === 'number' &&
@@ -405,8 +425,9 @@ export function normalizeRoomSettings(raw: unknown): RoomSettings {
       duration <= MAX_ANSWER_DURATION_SECONDS
         ? duration
         : DEFAULT_ANSWER_DURATION_SECONDS,
-    // 只有显式 true 才开启；缺失、旧数据或非法类型一律按 false 处理。
-    enableCitySearch: source.enableCitySearch === true,
+    enableCitySearch:
+      source.enableCitySearch === true || enablePreciseSearch,
+    enablePreciseSearch,
   };
 }
 
@@ -422,5 +443,11 @@ export function validateSettings(settings: RoomSettings): void {
   }
   if (typeof settings.enableCitySearch !== 'boolean') {
     throw badRequest('城市搜索开关必须是布尔值。');
+  }
+  if (typeof settings.enablePreciseSearch !== 'boolean') {
+    throw badRequest('精确搜索开关必须是布尔值。');
+  }
+  if (settings.enablePreciseSearch && !settings.enableCitySearch) {
+    throw badRequest('精确搜索开启时必须同时开启城市搜索。');
   }
 }

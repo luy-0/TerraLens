@@ -35,7 +35,7 @@ import type { ConnectionState } from "@/hooks/use-room-live";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/api/errors";
 import type { Coordinates, PlayerLiveView } from "@/lib/api/types";
-import { shouldEnableCitySearch } from "@/lib/city-search";
+import { shouldEnableCitySearch, shouldEnablePreciseSearch } from "@/lib/city-search";
 import {
   formatCoordinates,
   formatDateTime,
@@ -253,6 +253,12 @@ export function PlayerQuestionView({
                 view.session.enableCitySearch,
                 canPick,
               )}
+              citySearchPreciseEnabled={shouldEnablePreciseSearch(
+                view.session.enableCitySearch,
+                view.session.enablePreciseSearch,
+                canPick,
+              )}
+              citySearchResetKey={question.id}
               className="h-[44vh] min-h-64 lg:h-[44vh]"
               hint={
                 expired

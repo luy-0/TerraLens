@@ -4,6 +4,7 @@ import {
   normalizeCitySearchPlaces,
   searchCities,
   shouldEnableCitySearch,
+  shouldEnablePreciseSearch,
   type CitySearchPlace,
 } from "./city-search";
 
@@ -144,5 +145,16 @@ describe("shouldEnableCitySearch", () => {
     // 房主未开启。
     expect(shouldEnableCitySearch(false, true)).toBe(false);
     expect(shouldEnableCitySearch(false, false)).toBe(false);
+  });
+});
+
+describe("shouldEnablePreciseSearch", () => {
+  it("必须同时满足城市搜索、精确搜索与可作答", () => {
+    expect(shouldEnablePreciseSearch(true, true, true)).toBe(true);
+    expect(shouldEnablePreciseSearch(true, true, false)).toBe(false);
+    // 精确搜索必定包含城市搜索：city=false 时不生效。
+    expect(shouldEnablePreciseSearch(false, true, true)).toBe(false);
+    expect(shouldEnablePreciseSearch(true, false, true)).toBe(false);
+    expect(shouldEnablePreciseSearch(false, false, false)).toBe(false);
   });
 });

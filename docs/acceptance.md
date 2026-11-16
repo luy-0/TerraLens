@@ -477,3 +477,45 @@
 - **未做真机输入法验收**：iOS / Android 中文输入法组词时 Enter 与方向键行为只在 jsdom 中按 `isComposing` / `keyCode 229` 断言，真机输入法差异属现场复核项。
 - 未做业务写入验收（未建房、未改设置、未提交答案）；未在浏览器确认房主开关与玩家入口的端到端联动。
 - 未启动 / 重启 MapTiler，未修改 `pre-test-mapcn`，未跑地图数据核验。
+
+## 20. 2026-11-16 精确搜索（Photon 联网扩展）
+
+- 口径：独立追加，不回写第 1–19 节历史结论。第 17–18 节为并行未提交的图片预览 / 地图全屏记录，不属于本轮提交范围。
+- 状态：**部分通过**。`build:contracts`、`schemas`、`typecheck`、后端完整 suite、前端完整 suite、`build` 与一次 Photon 只读探针实际通过；**未运行**浏览器 E2E（`tests/e2e` 冻结）、**未做**实体手机验收。部署记录见 `docs/deployment-2026-11-16-precise-search.md`（单独 docs 提交）。
+- ADR：`docs/adr/2026-11-16-precise-search.md`。
+
+### 20.1 实现范围（已落盘）
+
+- 契约：`RoomSettings.enablePreciseSearch: boolean`（默认 `false`）、`UpdateRoomSettingsRequest.enablePreciseSearch` 可选；`DEFAULT_ROOM_SETTINGS` 同步；`json-schema/` 重新生成 55 个文件。
+- 服务端：设置仍存 JSON、无 SQL 迁移。`normalizeRoomSettings` 只在显式 `true` 时开启，旧数据缺少时 `false`、已有 `enableCitySearch` 保留，且 `enablePreciseSearch=true` 强制 `enableCitySearch=true`。`mergeSettings` 联动：开精确带城市；矛盾 `city=false + precise=true` 以精确为准；关城市且无显式 `precise=true` 时精确一并关闭；只关精确保留城市。路由 `preValidation` 对两个开关做原始 JSON 严格布尔校验（字符串 / 数字 / `null` 400）。权限、等待同步、进行中锁定、复制沿用既有规则。
+- 前端：`RoomSettings` / `SessionInfo` 与契约同名字段一对一映射；设置卡两个开关“允许城市搜索”“允许精确搜索”按同一联动规则；玩家入口 `shouldEnablePreciseSearch(city, precise, canPick)`；`LocationPicker` 透传精确模式与切题重置信号，选中目标自带 zoom（城市 9.6 / 精确 14）。
+- 搜索：新增 `apps/web/src/lib/photon-search.ts`，浏览器直接请求 `https://photon.komoot.io/api/?q=…&limit=8&lang=default`，不新增代理 / 端点 / 依赖；结果映射名称与简短行政区地址，严格校验合法 WGS84 `lon` / `lat`，按坐标去重、最多 8 条。面板保留本地 297 条城市候选，精确模式下与远端结果合并；输入防抖 400ms，`AbortController` 取消 + 6 秒超时，换词 / 关闭 / 切题 / 关闭精确开关都取消旧请求，迟到结果按代次丢弃；失败 / 超时提示并保留本地候选；关闭精确开关不发任何 Photon 请求；保留输入法 composition 守卫与固定限高面板。
+
+### 20.2 逐命令真实结果
+
+| 命令 | 真实 exit | 结果 |
+| --- | --- | --- |
+| `pnpm build:contracts` | 0 | contracts 构建通过 |
+| `pnpm schemas` | 0 | 55 个 JSON Schema 生成成功 |
+| `pnpm typecheck` | 0 | contracts + web + server 全通过 |
+| `pnpm test:server` | 0 | **17 files / 87 tests passed**（`room-city-search.test.ts` 8 例） |
+| `pnpm test:web` | 0 | **17 files / 102 tests passed**（本轮新增 / 更新 5 files） |
+| `pnpm build` | 0 | contracts → web → server；`dist/assets/index-BBBc4n_d.js` 864,968 B |
+| Photon 只读探针 | 0 | `GET /api/?q=西湖&limit=2&lang=default` HTTP 200、798 B（一次性，不参与构建） |
+
+### 20.3 新增测试断言（真实结果，不是计划）
+
+- 后端 `apps/server/test/room-city-search.test.ts`（8 例）：默认两个开关 `false`；创建时 `precise=true` 强制 `city=true`；PATCH 联动矩阵（开精确带城市、只关精确保留城市、关城市一并关精确、矛盾 patch 以精确为准、只开城市不重开精确）；两个字段的字符串 / 数字 / `null` 400 且非法值不落库、空 PATCH 400；匿名 401 / 玩家 401 / 跨房间 403；等待赛次同步两个开关并推进 `phaseVersion`、玩家与开始后读取当前赛次值；进行中改开关 409 `room_locked`；复制房间保留两个开关；旧数据缺少字段规范化、`precise=true` 强制城市为 `true`。
+- 前端 `apps/web/src/components/room/room-settings-card.test.tsx`（8 例）：默认关闭、保存请求带两个字段；开精确自动开城市；关城市自动关精确；只关精确保留城市；锁定态两个开关不可改。
+- 前端 `apps/web/src/lib/photon-search.test.ts`（4 例）：名称 / 行政区地址映射、非法与越界坐标丢弃、非数组输入、同坐标去重与 8 条上限、名称回退。
+- 前端 `apps/web/src/components/map/city-search-control.test.tsx`（10 例）：原有本地交互与输入法守卫；**未开启精确时 3 倍防抖时间内 `fetch` 调用次数为 0**；精确模式合并本地城市与 Photon（URL 含 `photon.komoot.io`、`limit=8`，候选展示名称 + `西湖区 · 杭州市 · 浙江省 · 中国`，选中回传 zoom 14）；联网失败提示且本地城市仍可选；换词后旧请求迟到不显示；关闭面板后迟到结果不闪回；切题 `resetKey` 变化取消旧请求。
+- 前端 `apps/web/src/components/map/location-picker-city-search.test.tsx`（4 例）：城市选中 zoom 9.6；**精确地点选中只 `flyTo` zoom 14，已有坐标 `39.90000, 116.40000`、marker 保留且 `onChange` 不触发**；未开启 / `disabled` 不渲染入口。
+- 前端 `apps/web/src/lib/city-search.test.ts`：新增 `shouldEnablePreciseSearch` 真值表（必须 city && precise && canPick）。
+- 未运行变异测试；上述断言均为真实 DOM / 请求 / 数据库行为，不是空跑。
+
+### 20.4 明确的未覆盖 / 现场复核项
+
+- **未运行** `pnpm test:e2e` / Playwright；真实浏览器中的 Photon 跨域响应、移动端面板滚动、输入法与网络切换未做回归。
+- **未做实体手机验收**：4G / 弱网下的 6 秒超时体验、公共 Photon 限流或不可用时的提示、面板在全屏地图中的层级属现场复核。
+- Photon 是公共服务，**不保证请求量、可用性或结果准确性**；精确搜索名称只是视野辅助选项，不承诺是准确答案。
+- 未修改 `pre-test-mapcn`、未启动 / 重启 MapTiler、未新增服务器代理或外部服务；未做业务写入验收（未建房 / 未改设置 / 未提交答案）。

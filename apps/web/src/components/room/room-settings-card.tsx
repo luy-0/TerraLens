@@ -28,6 +28,9 @@ export function RoomSettingsCard({
 }) {
   const [seconds, setSeconds] = useState(settings.answerSeconds);
   const [citySearch, setCitySearch] = useState(settings.enableCitySearch);
+  const [preciseSearch, setPreciseSearch] = useState(
+    settings.enablePreciseSearch,
+  );
 
   useEffect(() => {
     setSeconds(settings.answerSeconds);
@@ -37,10 +40,28 @@ export function RoomSettingsCard({
     setCitySearch(settings.enableCitySearch);
   }, [settings.enableCitySearch]);
 
+  useEffect(() => {
+    setPreciseSearch(settings.enablePreciseSearch);
+  }, [settings.enablePreciseSearch]);
+
+  // 精确搜索必定包含城市搜索：关城市会关精确；开精确会开城市。
+  const toggleCitySearch = () => {
+    const next = !citySearch;
+    setCitySearch(next);
+    if (!next) setPreciseSearch(false);
+  };
+
+  const togglePreciseSearch = () => {
+    const next = !preciseSearch;
+    setPreciseSearch(next);
+    if (next) setCitySearch(true);
+  };
+
   const selectedCount = settings.questionIds.length;
   const dirty =
     seconds !== settings.answerSeconds ||
-    citySearch !== settings.enableCitySearch;
+    citySearch !== settings.enableCitySearch ||
+    preciseSearch !== settings.enablePreciseSearch;
   const invalid =
     !Number.isFinite(seconds) ||
     seconds < 10 ||
@@ -55,7 +76,7 @@ export function RoomSettingsCard({
           {locked && <Lock className="text-muted-foreground size-3.5" />}
         </CardTitle>
         <p className="text-muted-foreground text-xs leading-relaxed">
-          默认每题 60 秒、城市搜索关闭；等待阶段可调整，开赛后设置与题目顺序锁定。
+          默认每题 60 秒、城市搜索与精确搜索关闭；等待阶段可调整，开赛后设置与题目顺序锁定。
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -112,48 +133,23 @@ export function RoomSettingsCard({
           </p>
         </div>
 
-        <div className="flex items-start justify-between gap-3 rounded-lg border px-3 py-3">
-          <div className="min-w-0">
-            <Label
-              className="flex items-center gap-1.5"
-              id="room-city-search-label"
-            >
-              <Search className="text-muted-foreground size-3.5" />
-              城市搜索
-            </Label>
-            <p
-              id="room-city-search-help"
-              className="text-muted-foreground mt-1 text-[11px] leading-relaxed"
-            >
-              开启后玩家答题地图显示放大镜；搜索只移动地图视野，不改变或提交答案。准备、等待与结果阶段不显示入口。
-            </p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={citySearch}
-            aria-label="允许玩家使用城市搜索"
-            aria-labelledby="room-city-search-label"
-            aria-describedby="room-city-search-help"
+        <div className="space-y-2">
+          <SearchSwitch
+            label="允许城市搜索"
+            help="开启后玩家答题地图显示放大镜，按城市名 / 省份搜索本地城市清单；只移动地图视野，不改变或提交答案。"
+            checked={citySearch}
             disabled={locked}
-            onClick={() => setCitySearch((current) => !current)}
-            data-testid="city-search-switch"
-            className={cn(
-              "relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              citySearch
-                ? "border-primary/40 bg-primary"
-                : "border-border bg-muted-foreground/30",
-              locked && "cursor-not-allowed opacity-60",
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "bg-background size-5 rounded-full shadow-sm transition-transform",
-                citySearch ? "translate-x-[1.35rem]" : "translate-x-0.5",
-              )}
-            />
-          </button>
+            testId="city-search-switch"
+            onToggle={toggleCitySearch}
+          />
+          <SearchSwitch
+            label="允许精确搜索"
+            help="开启后玩家可联网搜索精确地点（必定包含城市搜索）；依赖公共 Photon 服务，联网可用性不作保证。选中只移动地图视野，不改变或提交答案。"
+            checked={preciseSearch}
+            disabled={locked}
+            testId="precise-search-switch"
+            onToggle={togglePreciseSearch}
+          />
         </div>
 
         {!locked && (
@@ -166,6 +162,7 @@ export function RoomSettingsCard({
                 ...settings,
                 answerSeconds: seconds,
                 enableCitySearch: citySearch,
+                enablePreciseSearch: preciseSearch,
               })
             }
           >
@@ -175,6 +172,60 @@ export function RoomSettingsCard({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function SearchSwitch({
+  label,
+  help,
+  checked,
+  disabled,
+  testId,
+  onToggle,
+}: {
+  label: string;
+  help: string;
+  checked: boolean;
+  disabled: boolean;
+  testId: string;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3 rounded-lg border px-3 py-3">
+      <div className="min-w-0">
+        <Label className="flex items-center gap-1.5">
+          <Search className="text-muted-foreground size-3.5" />
+          {label}
+        </Label>
+        <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+          {help}
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        disabled={disabled}
+        onClick={onToggle}
+        data-testid={testId}
+        className={cn(
+          "relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+          checked
+            ? "border-primary/40 bg-primary"
+            : "border-border bg-muted-foreground/30",
+          disabled && "cursor-not-allowed opacity-60",
+        )}
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            "bg-background size-5 rounded-full shadow-sm transition-transform",
+            checked ? "translate-x-[1.35rem]" : "translate-x-0.5",
+          )}
+        />
+      </button>
+    </div>
   );
 }
 

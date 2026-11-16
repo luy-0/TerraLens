@@ -52,6 +52,7 @@ describe('题数由有序选题列表派生', () => {
     expect(created.room.settings).toEqual({
       answerDurationSeconds: 60,
       enableCitySearch: false,
+      enablePreciseSearch: false,
     });
     expect(created.room.questionCount).toBe(0);
     expect(created.room.questionIds).toEqual([]);
@@ -102,6 +103,7 @@ describe('题数由有序选题列表派生', () => {
     expect(session.settings).toEqual({
       answerDurationSeconds: 60,
       enableCitySearch: false,
+      enablePreciseSearch: false,
     });
     const started = await startSession(
       host,
@@ -237,6 +239,7 @@ describe('题数由有序选题列表派生', () => {
     expect(synced.data.settings).toEqual({
       answerDurationSeconds: 30,
       enableCitySearch: false,
+      enablePreciseSearch: false,
     });
 
     const started = await startSession(
@@ -397,6 +400,7 @@ describe('题数由有序选题列表派生', () => {
     expect(adminBefore.data.settings).toEqual({
       answerDurationSeconds: 10,
       enableCitySearch: false,
+      enablePreciseSearch: false,
     });
     expect(adminBefore.data.questionCount).toBe(2);
     const sessionBefore = await fixture.host.request<SessionAdminView>(
@@ -406,6 +410,7 @@ describe('题数由有序选题列表派生', () => {
     expect(sessionBefore.data.settings).toEqual({
       answerDurationSeconds: 10,
       enableCitySearch: false,
+      enablePreciseSearch: false,
     });
     expect(sessionBefore.data.questionCount).toBe(2);
 
@@ -469,6 +474,7 @@ describe('题数由有序选题列表派生', () => {
     expect(session.settings).toEqual({
       answerDurationSeconds: 20,
       enableCitySearch: false,
+      enablePreciseSearch: false,
     });
     const started = await startSession(
       host,

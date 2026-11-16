@@ -132,18 +132,23 @@ API_PATHS.roomEvents('012345');
 {
   "settings": {
     "answerDurationSeconds": 60,
-    "enableCitySearch": false
+    "enableCitySearch": false,
+    "enablePreciseSearch": false
   }
 }
 ```
 
-`settings` 可省略，默认每题 60 秒、城市搜索关闭（`enableCitySearch: false`）。`enableCitySearch` 只控制玩家答题地图是否提供城市搜索入口；搜索只移动地图视野，不选择 / 修改坐标、不提交答案。房间设置不含题数：新房间从 0 题开始，题数完全由房主保存的有序选题列表长度派生，没有默认题数或 1–100 的业务上限。创建成功返回 201、六位数字 `joinCode`、`managementKey`，并设置 `tl_admin`；之后该房间的管理会话可再次读取这个 Key：
+`settings` 可省略，默认每题 60 秒、城市搜索与精确搜索均关闭（`enableCitySearch: false`、`enablePreciseSearch: false`）。`enableCitySearch` 控制玩家答题地图是否提供本地城市搜索入口；`enablePreciseSearch` 额外允许同一个入口联网搜索精确地点，**开启精确搜索必定同时开启城市搜索**。搜索只移动地图视野，不选择 / 修改坐标、不提交答案。房间设置不含题数：新房间从 0 题开始，题数完全由房主保存的有序选题列表长度派生，没有默认题数或 1–100 的业务上限。创建成功返回 201、六位数字 `joinCode`、`managementKey`，并设置 `tl_admin`；之后该房间的管理会话可再次读取这个 Key：
 
 ```json
 {
   "room": {
     "joinCode": "012345",
-    "settings": { "answerDurationSeconds": 60, "enableCitySearch": false },
+    "settings": {
+      "answerDurationSeconds": 60,
+      "enableCitySearch": false,
+      "enablePreciseSearch": false
+    },
     "questionIds": [],
     "questionCount": 0,
     "readyQuestionCount": 0,
@@ -174,7 +179,11 @@ API_PATHS.roomEvents('012345');
 {
   "room": {
     "joinCode": "012345",
-    "settings": { "answerDurationSeconds": 60, "enableCitySearch": false },
+    "settings": {
+      "answerDurationSeconds": 60,
+      "enableCitySearch": false,
+      "enablePreciseSearch": false
+    },
     "questionIds": [],
     "questionCount": 0,
     "readyQuestionCount": 0,
@@ -213,15 +222,16 @@ API_PATHS.roomEvents('012345');
 
 ### 3.5 房间设置与排序
 
-`PATCH /api/rooms/:joinCode/settings`，请求体接受 `answerDurationSeconds` 与 `enableCitySearch`，至少提供一项：
+`PATCH /api/rooms/:joinCode/settings`，请求体接受 `answerDurationSeconds`、`enableCitySearch` 与 `enablePreciseSearch`，至少提供一项：
 
 ```json
-{ "answerDurationSeconds": 90, "enableCitySearch": true }
+{ "answerDurationSeconds": 90, "enableCitySearch": true, "enablePreciseSearch": true }
 ```
 
 - `answerDurationSeconds` 边界 10–1800，默认 60。
-- `enableCitySearch` 必须是布尔值，默认 `false`；旧房间 / 旧赛次缺少该字段时规范化为 `false`。
-- 未提供的字段保持原值；两个字段都缺失返回 400。
+- `enableCitySearch` / `enablePreciseSearch` 必须是布尔值，默认 `false`；旧房间 / 旧赛次缺少 `enableCitySearch` 或 `enablePreciseSearch` 时规范化为 `false`，已有 `enableCitySearch` 保留。
+- 联动规则：`enablePreciseSearch=true` 会同时开启 `enableCitySearch`（矛盾请求 `enableCitySearch=false` + `enablePreciseSearch=true` 以精确搜索为准，两者均 `true`）；关闭 `enableCitySearch` 且未显式提供 `enablePreciseSearch=true` 时精确搜索一并关闭；只关闭 `enablePreciseSearch` 时保留城市搜索。读取时 `enablePreciseSearch=true` 也强制 `enableCitySearch=true`。
+- 未提供的字段保持原值；所有设置字段都缺失返回 400。字符串 `"true"`、数字或 `null` 等非布尔原始 JSON 类型返回 400，不接受隐式转换。
 - **题数不是设置字段**：旧客户端的 `questionCount` 会被拒绝（`additionalProperties: false`）。题目数量恒等于 `questionIds` 有序列表长度，`RoomAdminView.questionCount` 是只读派生值，`readyQuestionCount` 是派生就绪数。
 - 进行中的赛次（`answering` / `question_result`）锁定房间设置、顺序和所用题目，修改返回 409 `room_locked`；等待阶段允许修改并同步到等待赛次。玩家始终使用当前赛次下发的 `settings`。
 

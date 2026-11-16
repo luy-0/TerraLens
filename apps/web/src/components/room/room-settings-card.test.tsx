@@ -13,6 +13,7 @@ import { RoomSettingsCard } from "./room-settings-card";
 const BASE: RoomSettings = {
   answerSeconds: 60,
   enableCitySearch: false,
+  enablePreciseSearch: false,
   questionIds: [],
 };
 
@@ -58,6 +59,7 @@ describe("RoomSettingsCard 城市搜索开关", () => {
     expect(onSave).toHaveBeenCalledWith({
       answerSeconds: 60,
       enableCitySearch: true,
+      enablePreciseSearch: false,
       questionIds: [],
     });
   });
@@ -77,6 +79,7 @@ describe("RoomSettingsCard 城市搜索开关", () => {
     expect(onSave).toHaveBeenCalledWith({
       answerSeconds: 90,
       enableCitySearch: false,
+      enablePreciseSearch: false,
       questionIds: [],
     });
   });
@@ -116,5 +119,93 @@ describe("RoomSettingsCard 城市搜索开关", () => {
       (screen.getByRole("button", { name: /设置已保存/ }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
+  });
+});
+
+describe("RoomSettingsCard 精确搜索开关联动", () => {
+  it("开启精确搜索会自动开启城市搜索并随保存请求传出", () => {
+    const onSave = vi.fn();
+    renderCard({ onSave });
+
+    const city = screen.getByRole("switch", { name: /城市搜索/ });
+    const precise = screen.getByRole("switch", { name: /精确搜索/ });
+    expect(city.getAttribute("aria-checked")).toBe("false");
+    expect(precise.getAttribute("aria-checked")).toBe("false");
+
+    fireEvent.click(precise);
+    expect(precise.getAttribute("aria-checked")).toBe("true");
+    expect(city.getAttribute("aria-checked")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: /保存设置/ }));
+    expect(onSave).toHaveBeenCalledWith({
+      answerSeconds: 60,
+      enableCitySearch: true,
+      enablePreciseSearch: true,
+      questionIds: [],
+    });
+  });
+
+  it("关闭城市搜索会同时关闭精确搜索", () => {
+    const onSave = vi.fn();
+    renderCard({
+      onSave,
+      settings: {
+        ...BASE,
+        enableCitySearch: true,
+        enablePreciseSearch: true,
+      },
+    });
+
+    fireEvent.click(screen.getByRole("switch", { name: /城市搜索/ }));
+    expect(
+      screen.getByRole("switch", { name: /城市搜索/ }).getAttribute("aria-checked"),
+    ).toBe("false");
+    expect(
+      screen.getByRole("switch", { name: /精确搜索/ }).getAttribute("aria-checked"),
+    ).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: /保存设置/ }));
+    expect(onSave).toHaveBeenCalledWith({
+      answerSeconds: 60,
+      enableCitySearch: false,
+      enablePreciseSearch: false,
+      questionIds: [],
+    });
+  });
+
+  it("只关闭精确搜索时保留城市搜索", () => {
+    const onSave = vi.fn();
+    renderCard({
+      onSave,
+      settings: {
+        ...BASE,
+        enableCitySearch: true,
+        enablePreciseSearch: true,
+      },
+    });
+
+    fireEvent.click(screen.getByRole("switch", { name: /精确搜索/ }));
+    expect(
+      screen.getByRole("switch", { name: /城市搜索/ }).getAttribute("aria-checked"),
+    ).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /保存设置/ }));
+    expect(onSave).toHaveBeenCalledWith({
+      answerSeconds: 60,
+      enableCitySearch: true,
+      enablePreciseSearch: false,
+      questionIds: [],
+    });
+  });
+
+  it("锁定 / 进行中时两个开关都不可改", () => {
+    const onSave = vi.fn();
+    renderCard({ onSave, locked: true });
+    for (const name of [/城市搜索/, /精确搜索/]) {
+      const toggle = screen.getByRole("switch", { name });
+      expect((toggle as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(toggle);
+      expect(toggle.getAttribute("aria-checked")).toBe("false");
+    }
+    expect(screen.queryByRole("button", { name: /保存设置/ })).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
   });
 });

@@ -2,11 +2,12 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "RoomSettings",
   "additionalProperties": false,
-  "description": "房间 / 赛次设置。进行中的赛次会锁定设置；题数由有序选题列表派生，不保存在设置中。旧数据缺少 enableCitySearch 时按 false 处理。",
+  "description": "房间 / 赛次设置。进行中的赛次会锁定设置；题数由有序选题列表派生，不保存在设置中。旧数据缺少 enableCitySearch 时按 false 处理；缺少 enablePreciseSearch 时按 false 处理，且精确搜索开启时城市搜索必定开启。",
   "type": "object",
   "required": [
     "answerDurationSeconds",
-    "enableCitySearch"
+    "enableCitySearch",
+    "enablePreciseSearch"
   ],
   "properties": {
     "answerDurationSeconds": {
@@ -17,6 +18,10 @@
     },
     "enableCitySearch": {
       "description": "是否允许玩家在答题地图中使用城市搜索定位视角；只移动视野，不选择或提交坐标。默认 false。",
+      "type": "boolean"
+    },
+    "enablePreciseSearch": {
+      "description": "是否允许玩家在答题地图中联网搜索精确地点定位视角；必定同时包含城市搜索。只移动视野，不选择或提交坐标。默认 false。",
       "type": "boolean"
     }
   }
