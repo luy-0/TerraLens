@@ -351,5 +351,25 @@
 ### 15.2 明确的未运行边界与已知限制
 
 - 未运行 `pnpm test:server`、后端 suite、`pnpm test:e2e` 或任何网络测试；本轮不产生后端 / E2E 结论。
-- 未 commit、未 push、未部署；生产 Node（PID 38567）与 MapTiler（3650）未触碰。
+- 上述格式验证阶段尚未提交部署；最终部署状态见 15.3。MapTiler 未改动。
 - 已知限制（不属于本补丁范围）：裸 URL 中形如 `/…/_a_` 的下划线短语会被 micromark 在插件之前解析为 `em`，插件自身不会在 URL 区间内新建标记；`_a_` 两侧为字母数字（如 `snake_case_value`）时保持字面量。
+
+### 15.3 最终部署状态
+
+用户授权执行本次生产部署；部署后仅做只读访问验证，未运行新的后端 / 前端 / E2E 测试。
+
+| 项目 | 状态 |
+| --- | --- |
+| 代码 commit | `39fa4b0` |
+| 生产 Node PID | `60056`（稳定运行，非临时 PID 59087；此前 pi1308 已停止） |
+| release 目录 | `data/releases/20261116-192251/web` |
+| 数据库备份 | `data/backups/20261116-192251/terralens.sqlite`（已备份；未在已生成日志中证实校验结果，故不记校验通过） |
+| 数据库迁移 | 无新迁移（启动自动执行既有 drizzle 迁移） |
+| 保留数据 | 原 DB、uploads、配置均保留 |
+| `/api/health`、`/` | 200 |
+| 新静态资源 | `/assets/index-DS0EKK5J.js`、`/assets/index-CNbwGYaI.css` 均 200 |
+| Tailscale 访问 | `http://<TAILSCALE_IP>:3000/` 与 `/api/health` 均 200 |
+| 同源瓦片 | `GET /map-tiles/0/0/0` → 200，`application/x-protobuf`，64821 bytes |
+| `/admin` | 404（预期） |
+| MapTiler | 未启动、未重启、未改动 |
+| 未运行 | 新后端 suite、`pnpm test:e2e` 及任何新增测试 |
