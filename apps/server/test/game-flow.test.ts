@@ -178,8 +178,8 @@ describe('game session flow, deadlines, results and rankings', () => {
     const p2Result = results1.data.submissions.find(
       (row) => row.playerId === p2.player.id,
     );
-    expect(p2Result?.score).toBeGreaterThan(0);
-    expect(p2Result?.score).toBeLessThan(100);
+    expect(p2Result?.score).toBe(82);
+    expect(p2Result?.distanceKm).toBeCloseTo(111.195, 3);
 
     const next = await nextQuestion(
       fixture.host,
@@ -545,7 +545,10 @@ describe('game session flow, deadlines, results and rankings', () => {
       p1.client,
       fixture.joinCode,
       fixture.questionIds[0] ?? '',
-      fixture.answers[0] ?? { lat: 0, lng: 0 },
+      {
+        lat: (fixture.answers[0]?.lat ?? 0) + 1,
+        lng: fixture.answers[0]?.lng ?? 0,
+      },
     );
     const ended1 = await endQuestion(
       fixture.host,
@@ -563,7 +566,7 @@ describe('game session flow, deadlines, results and rankings', () => {
       'GET',
       `/api/rooms/${fixture.joinCode}/sessions/${session1.id}/rankings`,
     );
-    expect(rankings1.data.rankings[0]?.totalScore).toBe(100);
+    expect(rankings1.data.rankings[0]?.totalScore).toBe(82);
 
     const session2 = await createSession(fixture.host, fixture.joinCode);
     expect(session2.sequence).toBe(2);
@@ -602,7 +605,7 @@ describe('game session flow, deadlines, results and rankings', () => {
       'GET',
       `/api/rooms/${fixture.joinCode}/sessions/${session1.id}/rankings`,
     );
-    expect(oldRankingsAgain.data.rankings[0]?.totalScore).toBe(100);
+    expect(oldRankingsAgain.data.rankings[0]?.totalScore).toBe(82);
 
     const history = await fixture.host.request<RoomHistoryResponse>(
       'GET',
@@ -637,8 +640,11 @@ describe('game session flow, deadlines, results and rankings', () => {
       lat: 40,
       lng: 100,
     });
-    expect(detail.data.questions[0]?.submissions[0]?.score).toBe(100);
-    expect(detail.data.rankings[0]?.totalScore).toBe(100);
+    expect(detail.data.questions[0]?.submissions[0]?.score).toBe(82);
+    expect(
+      detail.data.questions[0]?.submissions[0]?.distanceKm,
+    ).toBeCloseTo(111.195, 3);
+    expect(detail.data.rankings[0]?.totalScore).toBe(82);
 
     const latestResults = await fixture.host.request<QuestionResultResponse>(
       'GET',
@@ -652,7 +658,7 @@ describe('game session flow, deadlines, results and rankings', () => {
       'GET',
       `/api/rooms/${fixture.joinCode}/sessions/${session1.id}/rankings`,
     );
-    expect(oldRankingsFinal.data.rankings[0]?.totalScore).toBe(100);
+    expect(oldRankingsFinal.data.rankings[0]?.totalScore).toBe(82);
   });
 
   it('allows late joiners to play only from the current question', async () => {

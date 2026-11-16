@@ -252,7 +252,7 @@ export function ResultPanel({
           </p>
         )}
         <div className="text-muted-foreground space-y-1 text-[11px] leading-relaxed">
-          <p>评分按距离：100 × 2^(−距离公里/50)。</p>
+          <p>评分按距离：100 × e^(−10 × 距离米 / 5,650,000)，四舍五入取整。</p>
           <p>未作答 0 分，同分并列，不考虑答题速度。</p>
         </div>
       </CardContent>

@@ -29,13 +29,24 @@ export function haversineKm(a: Coordinates, b: Coordinates): number {
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** 初版评分：round(100 × 2^(-d/50))，0–100 整数。 */
+/** distance-v1 的指数衰减尺度（米）。 */
+export const SCORE_DECAY_METERS = 5_650_000;
+
+/** distance-v1：round(100 × e^(-10 × d / 5,650,000))，d 为米。 */
+export function scoreForDistanceMeters(distanceMeters: number): number {
+  if (!Number.isFinite(distanceMeters) || distanceMeters < 0) {
+    throw new Error(`非法距离: ${distanceMeters}`);
+  }
+  const raw = 100 * Math.exp((-10 * distanceMeters) / SCORE_DECAY_METERS);
+  return Math.max(0, Math.min(100, Math.round(raw)));
+}
+
+/** 兼容 API / DB 的 km 输入，内部换算为米后评分。 */
 export function scoreForDistanceKm(distanceKm: number): number {
   if (!Number.isFinite(distanceKm) || distanceKm < 0) {
     throw new Error(`非法距离: ${distanceKm}`);
   }
-  const raw = 100 * Math.pow(2, -distanceKm / 50);
-  return Math.max(0, Math.min(100, Math.round(raw)));
+  return scoreForDistanceMeters(distanceKm * 1000);
 }
 
 export function evaluateAnswer(

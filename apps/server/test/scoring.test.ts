@@ -3,29 +3,65 @@ import {
   evaluateAnswer,
   haversineKm,
   scoreForDistanceKm,
+  scoreForDistanceMeters,
 } from '../src/lib/geo.js';
+
+// 期望值由公式 score = round(100 × e^(-10 × d_m / 5,650,000)) 独立计算，
+// 不通过被测函数反推。
+const DISTANCE_ROWS: Array<[number, number]> = [
+  [0, 100],
+  [0.1, 100],
+  [1, 100],
+  [5, 99],
+  [10, 98],
+  [25, 96],
+  [50, 92],
+  [100, 84],
+  [200, 70],
+  [400, 49],
+  [565, 37],
+  [1000, 17],
+  [1500, 7],
+  [2000, 3],
+  [2500, 1],
+  [3000, 0],
+  [4000, 0],
+  [10000, 0],
+];
 
 describe('distance-v1 scoring', () => {
   it('matches the documented distance score table', () => {
-    const rows: Array<[number, number]> = [
-      [0, 100],
-      [1, 99],
-      [5, 93],
-      [10, 87],
-      [25, 71],
-      [50, 50],
-      [100, 25],
-      [200, 6],
-      [400, 0],
-    ];
-    for (const [distance, expected] of rows) {
-      expect(scoreForDistanceKm(distance), `${distance} km`).toBe(expected);
+    for (const [distanceKm, expected] of DISTANCE_ROWS) {
+      expect(scoreForDistanceKm(distanceKm), `${distanceKm} km`).toBe(expected);
+      expect(
+        scoreForDistanceMeters(distanceKm * 1000),
+        `${distanceKm * 1000} m`,
+      ).toBe(expected);
     }
   });
 
+  it('converts km inputs to meters before scoring', () => {
+    for (const distanceKm of [0, 0.35, 1, 25, 111.195, 5650]) {
+      expect(scoreForDistanceKm(distanceKm)).toBe(
+        scoreForDistanceMeters(distanceKm * 1000),
+      );
+    }
+    expect(scoreForDistanceMeters(565_000)).toBe(37);
+    expect(scoreForDistanceMeters(5_650_000)).toBe(0);
+  });
+
+  it('rounds to the nearest integer instead of truncating', () => {
+    expect(scoreForDistanceKm(25)).toBe(96);
+    expect(scoreForDistanceKm(50)).toBe(92);
+    expect(scoreForDistanceKm(100)).toBe(84);
+    expect(scoreForDistanceKm(200)).toBe(70);
+    expect(scoreForDistanceKm(2500)).toBe(1);
+    expect(scoreForDistanceMeters(2_993_560)).toBe(0);
+  });
+
   it('clamps scores to 0–100 and always returns an integer', () => {
-    for (const distance of [0, 0.0001, 1.1, 7.7, 123.456, 1000, 20000]) {
-      const score = scoreForDistanceKm(distance);
+    for (const distanceKm of [0, 0.0001, 1.1, 7.7, 123.456, 1000, 20000]) {
+      const score = scoreForDistanceKm(distanceKm);
       expect(Number.isInteger(score)).toBe(true);
       expect(score).toBeGreaterThanOrEqual(0);
       expect(score).toBeLessThanOrEqual(100);
@@ -33,9 +69,13 @@ describe('distance-v1 scoring', () => {
   });
 
   it('rejects invalid distances', () => {
-    expect(() => scoreForDistanceKm(-1)).toThrow();
-    expect(() => scoreForDistanceKm(Number.NaN)).toThrow();
-    expect(() => scoreForDistanceKm(Number.POSITIVE_INFINITY)).toThrow();
+    for (const score of [scoreForDistanceKm, scoreForDistanceMeters]) {
+      expect(() => score(-1)).toThrow();
+      expect(() => score(-0.001)).toThrow();
+      expect(() => score(Number.NaN)).toThrow();
+      expect(() => score(Number.POSITIVE_INFINITY)).toThrow();
+      expect(() => score(Number.NEGATIVE_INFINITY)).toThrow();
+    }
   });
 
   it('computes symmetric great-circle distances', () => {
