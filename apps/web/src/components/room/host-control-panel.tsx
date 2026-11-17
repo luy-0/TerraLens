@@ -425,7 +425,7 @@ export function HostControlPanel({
               {!session.canFinish && <ArrowRight />}
             </Button>
           </div>
-          <ResultPanel result={view.result} imageUrl={view.result.imageUrl} />
+          <ResultPanel scoreDecayMeters={view.session.scoreDecayMeters} result={view.result} imageUrl={view.result.imageUrl} />
           <p className="text-muted-foreground text-right text-[11px]">
             已结算分数不会因后续规则调整重算。
           </p>

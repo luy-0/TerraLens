@@ -337,6 +337,7 @@ function PlayerResultView({
       </div>
 
       <ResultPanel
+        scoreDecayMeters={view.session.scoreDecayMeters}
         result={view.result}
         imageUrl={view.result.imageUrl}
         myPlayerId={view.me.id}

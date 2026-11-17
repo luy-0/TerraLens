@@ -33,29 +33,31 @@ export function haversineKm(a: Coordinates, b: Coordinates): number {
 export const SCORE_DECAY_METERS = 5_650_000;
 
 /** distance-v1：round(100 × e^(-10 × d / 5,650,000))，d 为米。 */
-export function scoreForDistanceMeters(distanceMeters: number): number {
+export function scoreForDistanceMeters(distanceMeters: number, decayMeters = SCORE_DECAY_METERS): number {
+  if (!Number.isFinite(decayMeters) || decayMeters <= 0) throw new Error("评分参数 D 必须大于 0");
   if (!Number.isFinite(distanceMeters) || distanceMeters < 0) {
     throw new Error(`非法距离: ${distanceMeters}`);
   }
-  const raw = 100 * Math.exp((-10 * distanceMeters) / SCORE_DECAY_METERS);
+  const raw = 100 * Math.exp((-10 * distanceMeters) / decayMeters);
   return Math.max(0, Math.min(100, Math.round(raw)));
 }
 
 /** 兼容 API / DB 的 km 输入，内部换算为米后评分。 */
-export function scoreForDistanceKm(distanceKm: number): number {
+export function scoreForDistanceKm(distanceKm: number, decayMeters = SCORE_DECAY_METERS): number {
   if (!Number.isFinite(distanceKm) || distanceKm < 0) {
     throw new Error(`非法距离: ${distanceKm}`);
   }
-  return scoreForDistanceMeters(distanceKm * 1000);
+  return scoreForDistanceMeters(distanceKm * 1000, decayMeters);
 }
 
 export function evaluateAnswer(
   answer: Coordinates,
   guess: Coordinates,
+  decayMeters = SCORE_DECAY_METERS,
 ): { distanceKm: number; score: number } {
   if (!isValidCoordinates(answer) || !isValidCoordinates(guess)) {
     throw new Error('坐标超出 WGS84 范围');
   }
   const distanceKm = haversineKm(answer, guess);
-  return { distanceKm, score: scoreForDistanceKm(distanceKm) };
+  return { distanceKm, score: scoreForDistanceKm(distanceKm, decayMeters) };
 }

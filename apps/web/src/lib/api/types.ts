@@ -70,6 +70,7 @@ export interface Question {
 
 export interface RoomSettings {
   answerSeconds: number;
+  scoreDecayMeters: number;
   /** 房间展示名称；空字符串表示未设置，服务端单独存储，不写入 settings JSON。 */
   displayName: string;
   /** 是否允许玩家答题时使用城市搜索移动视野；不改变选点 / 提交。 */
@@ -91,6 +92,7 @@ export interface SessionInfo {
   totalQuestions: number;
   version: number;
   answerSeconds: number;
+  scoreDecayMeters: number;
   /** 当前赛次下发的城市搜索开关；与房间设置按等待同步规则保持一致。 */
   enableCitySearch: boolean;
   /** 当前赛次下发的精确搜索开关；开启时必定同时开启城市搜索。 */

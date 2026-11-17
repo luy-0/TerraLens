@@ -566,3 +566,10 @@ data: {"type":"heartbeat","serverNow":"…"}
 - 启动 / 定时器都调用同一结算逻辑，`phaseVersion` 乐观并发 + `Idempotency-Key` 防止重复结算与重复推进。
 
 配置项见根目录 `.env.example`，启动与测试命令见根 `README.md`、`apps/server/README.md`。
+
+
+## 房间评分参数 D（2026-11-17）
+
+`RoomSettings` 增加 `scoreDecayMeters`（整数，单位米，1–100000000，默认 5650000）。创建房间与 `PATCH /api/rooms/:joinCode/settings` 可选传入该字段，未传保留原值；旧房间 / 赛次缺失时使用默认值。房间复制保留 D。沿用管理权限校验与进行中锁定规则，等待赛次同步设置，开始后使用赛次 settings 中的 D。
+
+评分为 `round(100 × exp(-10 × distanceMeters / scoreDecayMeters))`，限制在 0–100；未作答 0 分，不计速度。已有作答与历史得分不重算。管理页“记分测试”仅在本地计算，不调用提交接口，D 草稿需保存后才影响正式比赛。

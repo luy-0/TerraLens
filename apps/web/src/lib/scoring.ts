@@ -47,20 +47,21 @@ export function haversineKm(a: GeoCoordinates, b: GeoCoordinates): number {
 }
 
 /** distance-v1：round(100 × e^(-10 × d / 5,650,000))，d 为米。 */
-export function scoreForDistanceMeters(distanceMeters: number): number {
+export function scoreForDistanceMeters(distanceMeters: number, decayMeters = SCORE_DECAY_METERS): number {
+  if (!Number.isFinite(decayMeters) || decayMeters <= 0) throw new Error("评分参数 D 必须大于 0");
   if (!Number.isFinite(distanceMeters) || distanceMeters < 0) {
     throw new Error(`非法距离: ${distanceMeters}`);
   }
-  const raw = 100 * Math.exp((-10 * distanceMeters) / SCORE_DECAY_METERS);
+  const raw = 100 * Math.exp((-10 * distanceMeters) / decayMeters);
   return Math.max(0, Math.min(100, Math.round(raw)));
 }
 
 /** 兼容 km 输入，内部换算为米后评分（与服务端签名一致）。 */
-export function scoreForDistanceKm(distanceKm: number): number {
+export function scoreForDistanceKm(distanceKm: number, decayMeters = SCORE_DECAY_METERS): number {
   if (!Number.isFinite(distanceKm) || distanceKm < 0) {
     throw new Error(`非法距离: ${distanceKm}`);
   }
-  return scoreForDistanceMeters(distanceKm * 1000);
+  return scoreForDistanceMeters(distanceKm * 1000, decayMeters);
 }
 
 export interface GuessEvaluation {
@@ -74,6 +75,7 @@ export interface GuessEvaluation {
 export function evaluateGuess(
   answer: GeoCoordinates,
   guess: GeoCoordinates,
+  decayMeters = SCORE_DECAY_METERS,
 ): GuessEvaluation {
   if (!isValidCoordinates(answer) || !isValidCoordinates(guess)) {
     throw new Error("坐标超出 WGS84 范围");
@@ -82,7 +84,7 @@ export function evaluateGuess(
   return {
     distanceKm,
     distanceMeters: distanceKm * 1000,
-    score: scoreForDistanceKm(distanceKm),
+    score: scoreForDistanceKm(distanceKm, decayMeters),
   };
 }
 
@@ -99,8 +101,9 @@ const decayFormatter = new Intl.NumberFormat("zh-CN");
 export function formatScoreFormula(
   distanceMeters: number,
   score: number,
+  decayMeters = SCORE_DECAY_METERS,
 ): string {
   return `round(100 × e^(−10 × ${metersFormatter.format(
     distanceMeters,
-  )} ÷ ${decayFormatter.format(SCORE_DECAY_METERS)})) = ${score} 分`;
+  )} ÷ ${decayFormatter.format(decayMeters)})) = ${score} 分`;
 }

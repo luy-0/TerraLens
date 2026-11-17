@@ -30,6 +30,12 @@ const DISTANCE_ROWS: Array<[number, number]> = [
 ];
 
 describe('distance-v1 scoring', () => {
+  it('adjusts scores with D and rejects invalid D', () => {
+    expect(scoreForDistanceKm(400, 2_825_000)).toBe(24);
+    expect(scoreForDistanceKm(400, 5_650_000)).toBe(49);
+    expect(scoreForDistanceKm(400, 11_300_000)).toBe(70);
+    for (const d of [0, -1, NaN, Infinity]) expect(() => scoreForDistanceKm(100, d)).toThrow();
+  });
   it('matches the documented distance score table', () => {
     for (const [distanceKm, expected] of DISTANCE_ROWS) {
       expect(scoreForDistanceKm(distanceKm), `${distanceKm} km`).toBe(expected);

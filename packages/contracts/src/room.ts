@@ -7,6 +7,7 @@ import {
   MIN_ANSWER_DURATION_SECONDS,
   RoomDisplayNameSchema,
   RoomSettingsSchema,
+  ScoreDecayMetersSchema,
 } from './common.js';
 
 export const ActiveSessionSummarySchema = Type.Object(
@@ -59,6 +60,7 @@ export const RoomAdminViewSchema = Type.Object(
 
 export const UpdateRoomSettingsRequestSchema = Type.Object(
   {
+    scoreDecayMeters: Type.Optional(ScoreDecayMetersSchema),
     answerDurationSeconds: Type.Optional(
       Type.Integer({
         minimum: MIN_ANSWER_DURATION_SECONDS,
@@ -83,7 +85,7 @@ export const UpdateRoomSettingsRequestSchema = Type.Object(
     $id: 'UpdateRoomSettingsRequest',
     additionalProperties: false,
     description:
-      '房间设置包含作答时长、搜索开关与可选展示名称；题数由有序选题列表派生。至少应提供一个字段，未提供字段保持原值。enablePreciseSearch=true 会同时开启 enableCitySearch；关闭 enableCitySearch 且未显式提供 enablePreciseSearch=true 时精确搜索一并关闭。',
+      '房间设置包含评分参数 D、作答时长、搜索开关与可选展示名称；题数由有序选题列表派生。至少应提供一个字段，未提供字段保持原值。enablePreciseSearch=true 会同时开启 enableCitySearch；关闭 enableCitySearch 且未显式提供 enablePreciseSearch=true 时精确搜索一并关闭。',
   },
 );
 
@@ -114,7 +116,7 @@ export const CreateRoomRequestSchema = Type.Object(
     $id: 'CreateRoomRequest',
     additionalProperties: false,
     description:
-      '可选覆盖默认设置；默认每题 60 秒、搜索关闭、无展示名称。题数由房主保存的有序选题列表派生，新房间初始为 0 题。',
+      '可选覆盖默认设置；默认 D=5650000 米、每题 60 秒、搜索关闭、无展示名称。题数由房主保存的有序选题列表派生，新房间初始为 0 题。',
   },
 );
 

@@ -2,15 +2,21 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "CreateRoomRequest",
   "additionalProperties": false,
-  "description": "可选覆盖默认设置；默认每题 60 秒、搜索关闭、无展示名称。题数由房主保存的有序选题列表派生，新房间初始为 0 题。",
+  "description": "可选覆盖默认设置；默认 D=5650000 米、每题 60 秒、搜索关闭、无展示名称。题数由房主保存的有序选题列表派生，新房间初始为 0 题。",
   "type": "object",
   "properties": {
     "settings": {
       "$id": "UpdateRoomSettingsRequest",
       "additionalProperties": false,
-      "description": "房间设置包含作答时长、搜索开关与可选展示名称；题数由有序选题列表派生。至少应提供一个字段，未提供字段保持原值。enablePreciseSearch=true 会同时开启 enableCitySearch；关闭 enableCitySearch 且未显式提供 enablePreciseSearch=true 时精确搜索一并关闭。",
+      "description": "房间设置包含评分参数 D、作答时长、搜索开关与可选展示名称；题数由有序选题列表派生。至少应提供一个字段，未提供字段保持原值。enablePreciseSearch=true 会同时开启 enableCitySearch；关闭 enableCitySearch 且未显式提供 enablePreciseSearch=true 时精确搜索一并关闭。",
       "type": "object",
       "properties": {
+        "scoreDecayMeters": {
+          "minimum": 1,
+          "maximum": 100000000,
+          "description": "评分参数 D（米），默认 5650000；越大越宽松。",
+          "type": "integer"
+        },
         "answerDurationSeconds": {
           "minimum": 10,
           "maximum": 1800,

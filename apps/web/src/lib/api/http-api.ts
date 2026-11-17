@@ -117,6 +117,7 @@ function toUiSettings(
 ): RoomSettings {
   return {
     answerSeconds: settings.answerDurationSeconds,
+    scoreDecayMeters: settings.scoreDecayMeters,
     displayName,
     enableCitySearch: settings.enableCitySearch,
     enablePreciseSearch: settings.enablePreciseSearch,
@@ -153,6 +154,7 @@ function toUiSession(
     totalQuestions: session.questionCount,
     version: session.phaseVersion,
     answerSeconds: session.settings.answerDurationSeconds,
+    scoreDecayMeters: session.settings.scoreDecayMeters,
     enableCitySearch: session.settings.enableCitySearch,
     enablePreciseSearch: session.settings.enablePreciseSearch,
     startedAt: session.startedAt,
@@ -555,6 +557,7 @@ export const httpApi: TerraLensApi = {
   async updateSettings(code, settings) {
     const body: UpdateRoomSettingsRequest = {
       answerDurationSeconds: settings.answerSeconds,
+      scoreDecayMeters: settings.scoreDecayMeters,
       enableCitySearch: settings.enableCitySearch,
       enablePreciseSearch: settings.enablePreciseSearch,
       displayName: settings.displayName,

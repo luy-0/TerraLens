@@ -29,6 +29,7 @@ import {
 } from "@/lib/scoring";
 
 type Props = {
+  scoreDecayMeters?: number;
   question: Question | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -54,6 +55,7 @@ type Props = {
  */
 export function QuestionTestDialog({
   question,
+  scoreDecayMeters,
   open,
   onOpenChange,
   enableCitySearch,
@@ -111,7 +113,7 @@ export function QuestionTestDialog({
     if (!guess || !answerPoint) return;
     setError(null);
     try {
-      setResult(evaluateGuess(answerPoint, guess));
+      setResult(evaluateGuess(answerPoint, guess, scoreDecayMeters));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "无法计算本题分数。");
     }
@@ -260,6 +262,7 @@ export function QuestionTestDialog({
                         {formatScoreFormula(
                           result.distanceMeters,
                           result.score,
+                          scoreDecayMeters,
                         )}
                       </p>
                       <p className="text-muted-foreground mt-1 text-[10px] leading-relaxed">

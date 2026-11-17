@@ -2,6 +2,8 @@ import { and, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import {
   DEFAULT_ANSWER_DURATION_SECONDS,
   DEFAULT_ROOM_SETTINGS,
+  DEFAULT_SCORE_DECAY_METERS,
+  MAX_SCORE_DECAY_METERS,
   MAX_ANSWER_DURATION_SECONDS,
   MAX_ROOM_DISPLAY_NAME_LENGTH,
   MIN_ANSWER_DURATION_SECONDS,
@@ -238,6 +240,7 @@ export class RoomService {
       enableCitySearch = true;
     }
     const merged: RoomSettings = {
+      scoreDecayMeters: patch.scoreDecayMeters ?? normalized.scoreDecayMeters,
       answerDurationSeconds:
         patch.answerDurationSeconds ?? normalized.answerDurationSeconds,
       enableCitySearch,
@@ -420,16 +423,18 @@ export class RoomService {
 }
 
 /**
- * 房间设置只保留作答时长、城市搜索与精确搜索开关。旧数据库的 settings JSON
+ * 房间设置包含评分参数 D、作答时长、城市搜索与精确搜索开关。旧数据库的 settings JSON
  * 可能带有 questionCount 等已废弃字段或缺少搜索开关：读取时丢弃未知字段、
- * 缺失开关规范化为 false；精确搜索开启时城市搜索必定开启。
+ * 缺失 D 使用默认值，缺失开关规范化为 false；精确搜索开启时城市搜索必定开启。
  */
 export function normalizeRoomSettings(raw: unknown): RoomSettings {
   const source = (raw ?? {}) as Partial<Record<string, unknown>>;
   const duration = source.answerDurationSeconds;
+  const decay = source.scoreDecayMeters;
   // 只有显式 true 才开启；缺失、旧数据或非法类型一律按 false 处理。
   const enablePreciseSearch = source.enablePreciseSearch === true;
   return {
+    scoreDecayMeters: typeof decay === 'number' && Number.isInteger(decay) && decay >= 1 && decay <= MAX_SCORE_DECAY_METERS ? decay : DEFAULT_SCORE_DECAY_METERS,
     answerDurationSeconds:
       typeof duration === 'number' &&
       Number.isInteger(duration) &&
@@ -445,6 +450,7 @@ export function normalizeRoomSettings(raw: unknown): RoomSettings {
 
 function hasSettingsFields(patch: UpdateRoomSettingsRequest): boolean {
   return (
+    patch.scoreDecayMeters !== undefined ||
     patch.answerDurationSeconds !== undefined ||
     patch.enableCitySearch !== undefined ||
     patch.enablePreciseSearch !== undefined
@@ -466,6 +472,9 @@ export function normalizeRoomDisplayName(raw: unknown): string {
 }
 
 export function validateSettings(settings: RoomSettings): void {
+  if (!Number.isInteger(settings.scoreDecayMeters) || settings.scoreDecayMeters < 1 || settings.scoreDecayMeters > MAX_SCORE_DECAY_METERS) {
+    throw badRequest(`评分参数 D 必须是 1–${MAX_SCORE_DECAY_METERS} 米之间的整数。`);
+  }
   if (
     !Number.isInteger(settings.answerDurationSeconds) ||
     settings.answerDurationSeconds < MIN_ANSWER_DURATION_SECONDS ||

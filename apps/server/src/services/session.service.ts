@@ -201,6 +201,7 @@ export class SessionService {
     const evaluation = evaluateAnswer(
       { lat: question.answerLat, lng: question.answerLng },
       { lat: body.lat, lng: body.lng },
+      normalizeRoomSettings(active.settingsJson).scoreDecayMeters,
     );
 
     let existing: SubmissionRow | undefined;

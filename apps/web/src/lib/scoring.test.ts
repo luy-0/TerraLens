@@ -62,6 +62,11 @@ const DISTANCE_ROWS: Array<[number, number]> = [
 ];
 
 describe("前端评分与服务端 geo.ts 一致", () => {
+  it("不同 D 的本地评分与后端一致", () => {
+    for (const d of [1, 2_825_000, 5_650_000, 11_300_000, 100_000_000]) {
+      for (const km of [0, 100, 400, 1000]) expect(scoreForDistanceKm(km, d)).toBe(serverGeo.scoreForDistanceKm(km, d));
+    }
+  });
   it("同一段距离得到相同的 Haversine 距离", () => {
     for (const a of CHINA_POINTS) {
       for (const b of CHINA_POINTS) {

@@ -183,3 +183,8 @@ MapTiler 容器由 `infrastructure/maptiler` 独立管理，本应用只读取�
 - **提交与展示**：本地点击「提交测试选点」调用 `evaluateGuess`，显示 `formatDistance` 距离、`formatScore` 得分，以及 `formatScoreFormula(distanceMeters, score)` 的代入文本（如 `round(100 × e^(−10 × 1,234,560 ÷ 5,650,000)) = 11 分`）。正确答案名称与坐标在选点阶段已可见，提交后补充 `LocationIntro` 简介与得分；地图生成绿色 `correct`（正确答案）与高亮 `pick`（测试选点，id 为 `selection`）两个标记，`fitMarkers` 框住两点；地图仍可平移，但不再接受新的选点（`onChange` 置空）。
 - **重置与搜索**：`open` / `question.id` 变化都会清空选点、结果与 `attempt`；「重新测试」同样重置并递增 `attempt`，它也是城市搜索 `resetKey`，会取消进行中的 Photon 请求。重置后地图按 key 重建并再次聚焦正确答案，正确答案信息不消失。`enableCitySearch` / `enablePreciseSearch` 直接取房间设置，测试面板不单独保存开关；搜索仍只 `flyTo`，不写选点。测试无倒计时、无截止时间、无提交次数限制。
 - **布局**：复用 `components/ui/dialog.tsx`，内容区 `max-h-[95dvh] overflow-y-auto`、头部与底部操作栏 sticky，`lg:` 以上两栏、以下单栏，手机可整页滚动；图片复用 `ImagePanel`、地图复用 `LocationPicker`，不新增依赖、不改 `components/ui/map.tsx`。
+
+
+## 可配置评分参数（2026-11-17）
+
+房间设置增加 `scoreDecayMeters`（D，整数米，1–100000000），默认 5650000。复用房间及赛次 settings JSON，无 SQL 迁移；旧值缺失按默认值读取。等待阶段可保存并同步赛次，开赛后锁定；正式提交使用赛次 D，历史分数保持冻结。房间设置包含“基本设置 / 记分测试”子 Tab，共享同一 D 草稿；测试地图选 A、B 两点并实时显示距离、得分和代入公式，修改 D 即时重算，保存后用于比赛。题目测试与结果页使用相应房间 / 赛次 D。

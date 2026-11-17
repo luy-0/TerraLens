@@ -714,6 +714,7 @@ export function ManagePage() {
       />
 
       <QuestionTestDialog
+        scoreDecayMeters={room.settings.scoreDecayMeters}
         question={testQuestion}
         open={testOpen}
         onOpenChange={(open) => {

@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Lock, Save, Search, Timer } from "lucide-react";
 
+import { DEFAULT_SCORE_DECAY_METERS, MAX_SCORE_DECAY_METERS } from "@terralens/contracts";
+import { ScoringTestPanel } from "@/components/room/scoring-test-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,6 +29,11 @@ export function RoomSettingsCard({
   readyCount: number;
   onSave: (settings: RoomSettings) => void;
 }) {
+  const [tab, setTab] = useState<"settings" | "scoring">("settings");
+  const [decay, setDecay] = useState(String(settings.scoreDecayMeters));
+  const decayMeters = Number(decay);
+  const validDecay = decay.trim() !== "" && Number.isInteger(decayMeters) && decayMeters >= 1 && decayMeters <= MAX_SCORE_DECAY_METERS;
+  useEffect(() => setDecay(String(settings.scoreDecayMeters)), [settings.scoreDecayMeters]);
   const [seconds, setSeconds] = useState(settings.answerSeconds);
   const [displayName, setDisplayName] = useState(settings.displayName);
   const [citySearch, setCitySearch] = useState(settings.enableCitySearch);
@@ -67,11 +74,13 @@ export function RoomSettingsCard({
   const trimmedDisplayName = displayName.trim();
   const displayNameLength = Array.from(trimmedDisplayName).length;
   const dirty =
+    decayMeters !== settings.scoreDecayMeters ||
     seconds !== settings.answerSeconds ||
     trimmedDisplayName !== settings.displayName ||
     citySearch !== settings.enableCitySearch ||
     preciseSearch !== settings.enablePreciseSearch;
   const invalid =
+    !validDecay ||
     !Number.isFinite(seconds) ||
     seconds < 10 ||
     seconds > MAX_ANSWER_DURATION_SECONDS ||
@@ -90,6 +99,19 @@ export function RoomSettingsCard({
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
+        <div role="tablist" aria-label="房间设置分类" className="flex gap-2 border-b pb-2">
+          <Button role="tab" aria-selected={tab === "settings"} aria-controls="room-settings-panel" id="room-settings-tab" size="sm" variant={tab === "settings" ? "default" : "ghost"} onClick={() => setTab("settings")}>基本设置</Button>
+          <Button role="tab" aria-selected={tab === "scoring"} aria-controls="room-scoring-panel" id="room-scoring-tab" size="sm" variant={tab === "scoring" ? "default" : "ghost"} onClick={() => setTab("scoring")}>记分测试</Button>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="room-score-decay">评分参数 D（米）</Label>
+          <Input id="room-score-decay" type="number" min={1} max={MAX_SCORE_DECAY_METERS} step={1} value={decay} disabled={locked || saving} onChange={event => setDecay(event.target.value)} aria-invalid={!validDecay} />
+          <p className="text-muted-foreground text-xs">D 越大评分越宽松，越小越严格。默认 5,650,000 米；允许 1–100,000,000 米的整数。</p>
+          {!validDecay && <p role="alert" className="text-destructive text-xs">请输入范围内的正整数。</p>}
+          {!locked && <Button size="sm" variant="ghost" onClick={() => setDecay(String(DEFAULT_SCORE_DECAY_METERS))}>恢复默认 D</Button>}
+        </div>
+        {tab === "scoring" && <div role="tabpanel" id="room-scoring-panel" aria-labelledby="room-scoring-tab"><ScoringTestPanel decayMeters={decayMeters} valid={validDecay} /></div>}
+        <div role="tabpanel" id="room-settings-panel" aria-labelledby="room-settings-tab" hidden={tab !== "settings"} className="space-y-4">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor="room-display-name">房间展示名称</Label>
@@ -198,6 +220,7 @@ export function RoomSettingsCard({
           />
         </div>
 
+        </div>
         {!locked && (
           <Button
             variant={dirty ? "default" : "outline"}
@@ -207,6 +230,7 @@ export function RoomSettingsCard({
               onSave({
                 ...settings,
                 answerSeconds: seconds,
+                scoreDecayMeters: decayMeters,
                 displayName: trimmedDisplayName,
                 enableCitySearch: citySearch,
                 enablePreciseSearch: preciseSearch,

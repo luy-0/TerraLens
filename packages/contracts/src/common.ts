@@ -51,8 +51,16 @@ export const RoomDisplayNameSchema = Type.String({
     '房间展示名称；最多 60 个 Unicode 码点，首尾空白由服务端去除；空字符串表示未设置。',
 });
 
+export const DEFAULT_SCORE_DECAY_METERS = 5_650_000;
+export const MAX_SCORE_DECAY_METERS = 100_000_000;
+export const ScoreDecayMetersSchema = Type.Integer({
+  minimum: 1, maximum: MAX_SCORE_DECAY_METERS,
+  description: '评分参数 D（米），默认 5650000；越大越宽松。',
+});
+
 export const RoomSettingsSchema = Type.Object(
   {
+    scoreDecayMeters: ScoreDecayMetersSchema,
     answerDurationSeconds: Type.Integer({
       minimum: 10,
       maximum: 1800,
@@ -72,7 +80,7 @@ export const RoomSettingsSchema = Type.Object(
     $id: 'RoomSettings',
     additionalProperties: false,
     description:
-      '房间 / 赛次设置。进行中的赛次会锁定设置；题数由有序选题列表派生，不保存在设置中。旧数据缺少 enableCitySearch 时按 false 处理；缺少 enablePreciseSearch 时按 false 处理，且精确搜索开启时城市搜索必定开启。',
+      '房间 / 赛次设置。进行中的赛次会锁定设置；题数由有序选题列表派生，不保存在设置中。scoreDecayMeters 为评分参数 D（整数米），缺失时默认 5650000；旧数据缺少 enableCitySearch 时按 false 处理；缺少 enablePreciseSearch 时按 false 处理，且精确搜索开启时城市搜索必定开启。',
   },
 );
 
@@ -131,6 +139,7 @@ export const MIN_ANSWER_DURATION_SECONDS = 10;
 export const MAX_ANSWER_DURATION_SECONDS = 1800;
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
+  scoreDecayMeters: DEFAULT_SCORE_DECAY_METERS,
   answerDurationSeconds: DEFAULT_ANSWER_DURATION_SECONDS,
   enableCitySearch: false,
   enablePreciseSearch: false,
