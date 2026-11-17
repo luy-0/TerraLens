@@ -27,6 +27,7 @@ import { HostControlPanel } from "@/components/room/host-control-panel";
 import { ManagementKeyDialog } from "@/components/room/management-key-dialog";
 import { QuestionEditorDialog } from "@/components/room/question-editor-dialog";
 import { QuestionList } from "@/components/room/question-list";
+import { QuestionTestDialog } from "@/components/room/question-test-dialog";
 import { RoomCode } from "@/components/room/room-code";
 import { RoomSettingsCard } from "@/components/room/room-settings-card";
 import { ShareCard } from "@/components/room/share-card";
@@ -97,6 +98,8 @@ export function ManagePage() {
   const [tab, setTab] = useState<TabValue>("prepare");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
+  const [testQuestion, setTestQuestion] = useState<Question | null>(null);
+  const [testOpen, setTestOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Question | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -160,6 +163,8 @@ export function ManagePage() {
     setCopiedRoom(null);
     setEditorOpen(false);
     setEditingQuestion(null);
+    setTestOpen(false);
+    setTestQuestion(null);
     setDeleteTarget(null);
     initialTabSet.current = false;
     void fetchRoom();
@@ -620,6 +625,10 @@ export function ManagePage() {
                     setEditingQuestion(question);
                     setEditorOpen(true);
                   }}
+                  onTest={(question) => {
+                    setTestQuestion(question);
+                    setTestOpen(true);
+                  }}
                   onDelete={(question) => setDeleteTarget(question)}
                   onMove={(id, direction) => void handleMove(id, direction)}
                 />
@@ -702,6 +711,17 @@ export function ManagePage() {
           replaceQuestion(updated);
           setEditingQuestion(null);
         }}
+      />
+
+      <QuestionTestDialog
+        question={testQuestion}
+        open={testOpen}
+        onOpenChange={(open) => {
+          setTestOpen(open);
+          if (!open) setTestQuestion(null);
+        }}
+        enableCitySearch={room.settings.enableCitySearch}
+        enablePreciseSearch={room.settings.enablePreciseSearch}
       />
 
       <Dialog

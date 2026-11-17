@@ -570,3 +570,48 @@
 - **未做实体手机 / 投屏验收**：长名称在手机顶部的换行、投屏大屏视觉、超长中文与 emoji 混排在真实浏览器的效果属现场复核。
 - 未做业务写入验收（未建房、未改设置、未提交答案）；未启动 / 重启 MapTiler，未改动 `pre-test-mapcn`。
 - 名称不是唯一键，不做敏感词 / 重复检查；历史赛次只显示房间当前名称，不保留旧名称快照，符合本轮“不做快照”的范围。
+
+## 22. 2026-11-17 准备页题目「测试」（仅本地计算）
+
+- 口径：独立追加，不回写第 1–21 节历史结论；其他窗口的地图 / 图片预览 / 全屏 / 房间名称与共享文档改动原样保留。
+- 状态：**部分通过（最终收尾）**。前端全量单测 **21 files / 132 tests**、`typecheck`、`build` 与 `git diff --check` 最终重跑全部通过，后端评分回归 7 项通过；**未运行**浏览器 E2E（`tests/e2e` 按冻结指令未改未跑），**未做**实体手机滚动 / 地图全屏 / 投屏视觉验收；提交与部署见 `docs/deployment-2026-11-17-question-test.md`；未操作 MapTiler。
+- ADR：`docs/adr/2026-11-17-question-test-dialog.md`。
+- 最终日志（唯一有效证据，每命令独立原始日志 + 真实 exit，均在 `/tmp`，不入库）：`terralens-question-test-final-build.log`、`terralens-question-test-final-typecheck.log`、`terralens-question-test-final-test-web.log`、`terralens-question-test-final-diff-check.log`。
+- 历史目录 `<LOCAL_TEMP_PATH>` 含中途开发期的失败 / 中间态日志，**不得**引用为本轮最新通过证据；其结论已被本节最终日志取代。
+
+### 22.1 实现范围（已落盘）
+
+- 新增 `apps/web/src/lib/scoring.ts`：`apps/server/src/lib/geo.ts` 的前端镜像（Haversine 6371.0088 km、`round(100 × e^(−10 × d_m / 5,650,000))`、clamp 0–100），`evaluateGuess` 返回 `distanceKm` / `distanceMeters` / `score`，`formatScoreFormula` 生成代入本次数值的公式文本；注释与测试显式处理「前端 lon / 服务端 lng」。
+- 新增 `apps/web/src/lib/question-test.ts`：`questionTestBlocker(question)` 纯函数，有图片 + 合法答案即可测试（**不要求 ready**），否则返回禁用原因。
+- 新增 `apps/web/src/components/room/question-test-dialog.tsx`：复用 Radix Dialog、`ImagePanel`、`LocationPicker`（含全屏与城市 / 精确搜索）；提交前不显示答案名称 / 简介 / 备注 / 坐标、不传 `focus`、无标记；提交后显示距离、得分、代入公式、正确答案（名称 + `LocationIntro` 简介 + 坐标）与绿色正确答案 / 高亮测试选点两个标记并 `fitMarkers`；「重新测试」清空重来；`open` / `question.id` 变化重置；搜索开关取房间设置；无倒计时。
+- 收尾修复（本轮已落盘并被测试锁定）：
+  - **重新测试 / 关闭重开 / 换题会重建地图**：`LocationPicker` 以 `key`（含 `attempt`）强制卸载重建，新挂载地图回到 `INITIAL_VIEW` 中国初始视野，不停留在答案或上次选点附近；重建后地图重新接入选点。
+  - **结果锁定地图**：提交后注销地图 `click` 监听并隐藏搜索入口（放大镜「搜索地点」不再出现），结果态无法改点或改视野；「重新测试」后恢复可点、搜索入口按房间开关回归。
+  - **搜索入口隐藏 / 透传**：结果态隐藏搜索入口；作答态按 `enableCitySearch` 显示入口，`enablePreciseSearch` 在同一面板给出 Photon 联网提示。
+- 修改 `apps/web/src/components/room/question-list.tsx`：每题新增文字按钮「测试」（禁用时 `span title` 说明原因，且不受本场锁定影响）。修改 `apps/web/src/routes/manage-page.tsx`：保存测试题目状态并渲染弹窗，切换房间时关闭。
+- 未改 `packages/contracts`、`apps/server`、`docs/api.md`、DB / 迁移 / SSE、`tests/e2e`、`components/ui/map.tsx`；无新依赖、无新 API、无 DB 写入。
+
+### 22.2 逐命令真实结果
+
+| 命令 | 日志 / exit | 真实 exit | 结果 |
+| --- | --- | --- | --- |
+| `pnpm typecheck` | `terralens-question-test-final-typecheck.log` | 0 | contracts + web + server（含测试 tsconfig）全通过 |
+| `pnpm test:web` | `terralens-question-test-final-test-web.log` | 0 | **21 files / 132 tests passed**（最终重跑） |
+| `cd apps/server && pnpm exec vitest run test/scoring.test.ts` | `terralens-question-test-20261117/server-scoring.log` | 0 | **1 file / 7 tests passed**（后端评分回归；本轮未再跑后端，指令明确无需） |
+| `pnpm build` | `terralens-question-test-final-build.log` | 0 | contracts → web → server；`index-BwC6vSf2.js` 873.32 kB、`maplibre-gl-BJqcOGhp.js` 1,105.11 kB、`index-D28RrE5R.css` 137.18 kB |
+| `git diff --check` | `terralens-question-test-final-diff-check.log` | 0 | 无空白错误 |
+| 新增 4 个测试文件（合计） | 同上 `test-web.log` | 0 | **4 files / 27 tests passed**（scoring 8 + question-test 5 + question-list 3 + dialog 11） |
+
+### 22.3 新增测试断言（真实结果，不是计划）
+
+- `apps/web/src/lib/scoring.test.ts`（8 项）：直接 import 服务端 `apps/server/src/lib/geo.ts`，对 11 个中国坐标的 121 组坐标对断言 `haversineKm` **完全相等**、`evaluateAnswer` 与 `evaluateGuess` 的距离 / 分数 **完全相等**；距离表 0/0.1/1/5/10/25/50/100/200/400/565/1000/1500/2000/2500/3000/4000/10000 km 与 0–100 整数分；lon/lat 写反会被距离断言测出；非法坐标与负距离两边同样拒绝；公式文本精确等于 `round(100 × e^(−10 × 1,234,560 ÷ 5,650,000)) = 11 分`，小数米数最多两位。
+- `apps/web/src/components/room/question-test-dialog.test.tsx`（**11 项**）：提交前只有图片 + 地图，答案名称「西湖断桥」、简介 Markdown 文本「白堤」、内部备注、答案坐标与「正确答案」标记均不存在，未选点时提交按钮禁用；缺图时弹窗内给出原因；地图点击（真实 `map.on("click")` 处理器）后提交，得分文本等于 `formatScore(evaluateGuess(...).score)`、距离等于 `formatDistance(...)`、公式 `textContent` 等于 `formatScoreFormula(...)`（含本次分数与 `5,650,000`），并出现「正确答案」「测试选点」两个标题标记且调用 `fitBounds`；满分附近与远距离使用同一公式且 `score < 50`；**提交后锁定地图：点击监听注销、搜索入口消失，「重新测试」后恢复可点与搜索入口**；**「重新测试」清空结果与选点并重建地图回到初始中国视野（新挂载 `INITIAL_VIEW`）且重新接入选点**；**关闭→重新打开清空结果并重建地图回到初始视野**；换题后结果清空、图片 `src` 指向新题；内容区边距归零且可滚动、头部与操作栏吸附；房间关闭城市搜索时无搜索入口，开启后入口出现，开启精确搜索时面板出现 Photon 联网提示。
+- `apps/web/src/lib/question-test.test.ts`（5 项）与 `apps/web/src/components/room/question-list.test.tsx`（3 项）：`draft` 与 `ready` 都可测试；缺图 / 缺答案 / `NaN` / 越界答案的禁用原因；按钮文本为「测试」并回传题目对象；本场锁定时「测试」仍可用，而「删除」禁用。
+- 后端 `apps/server/test/scoring.test.ts` 未修改，7 项全部通过，证明前端镜像的对照基准仍是当前服务端实现。
+
+### 22.4 明确的未覆盖 / 现场复核项
+
+- **未运行** `pnpm test:e2e` / 任何 Playwright 浏览器流程；`tests/e2e` 按冻结指令未修改、未执行。真实浏览器中的弹窗滚动、地图点击选点、弹窗内全屏与搜索面板层级未回归。
+- **未做实体手机 / 投屏验收**：手机软键盘、横屏、矮屏下的 sticky 操作栏、地图全屏在弹窗内的表现属现场复核。
+- 测试结果只存在于内存，关闭即丢；不写库、不进入历史 / 验收证据，符合本次范围。
+- 未启动 / 重启 MapTiler、未改动 `pre-test-mapcn`；第 1–21 节结论保持原样。

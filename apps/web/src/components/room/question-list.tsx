@@ -1,6 +1,7 @@
 import {
   ArrowDown,
   ArrowUp,
+  FlaskConical,
   Lock,
   Pencil,
   Plus,
@@ -9,6 +10,7 @@ import {
 
 import { ImagePanel } from "@/components/room/image-panel";
 import { EmptyState } from "@/components/room/empty-state";
+import { questionTestBlocker } from "@/lib/question-test";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Question } from "@/lib/api/types";
@@ -20,6 +22,7 @@ export function QuestionList({
   locked,
   onAdd,
   onEdit,
+  onTest,
   onDelete,
   onMove,
 }: {
@@ -27,6 +30,7 @@ export function QuestionList({
   locked: boolean;
   onAdd: () => void;
   onEdit: (question: Question) => void;
+  onTest: (question: Question) => void;
   onDelete: (question: Question) => void;
   onMove: (questionId: string, direction: -1 | 1) => void;
 }) {
@@ -130,6 +134,11 @@ export function QuestionList({
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-0.5">
+                <TestQuestionButton
+                  question={question}
+                  index={index}
+                  onTest={onTest}
+                />
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -176,5 +185,40 @@ export function QuestionList({
         </ul>
       )}
     </div>
+  );
+}
+
+/**
+ * 准备页单题「测试」按钮。测试是纯本地演练：不要求 ready，也不受本场锁定
+ * 影响，只要求图片与合法答案坐标；缺失时禁用，并用带 title 的 span 说明原因
+ * （部分浏览器不在 disabled 元素上显示 tooltip）。
+ */
+function TestQuestionButton({
+  question,
+  index,
+  onTest,
+}: {
+  question: Question;
+  index: number;
+  onTest: (question: Question) => void;
+}) {
+  const blocker = questionTestBlocker(question);
+  return (
+    <span
+      title={blocker ?? "测试这道题（本地计算距离与得分，不提交正式答案）"}
+    >
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-7 gap-1 px-1.5 text-xs"
+        onClick={() => onTest(question)}
+        disabled={Boolean(blocker)}
+        aria-label={`测试题目 ${index + 1}`}
+        data-testid={`question-test-${question.id}`}
+      >
+        <FlaskConical className="size-3.5" />
+        测试
+      </Button>
+    </span>
   );
 }

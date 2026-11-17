@@ -172,3 +172,14 @@ MapTiler 容器由 `infrastructure/maptiler` 独立管理，本应用只读取�
 - 历史中曾以玩家身份参赛的房主是否追溯移除；当前不重写已结束历史。
 - 完全自托管 glyphs / 字体；当前样式仍引用远程 CARTO 字体。
 - 反代部署时的 SSE 缓冲 / 压缩配置需按实际环境验收。
+
+## 准备页题目测试（仅本地，2026-11-17）
+
+本节追加于文末，不改动上文既有内容；决策细节见 [ADR](./adr/2026-11-17-question-test-dialog.md)。不新增接口、不改契约、不写数据库。
+
+- **入口与可用性**：`apps/web/src/components/room/question-list.tsx` 每题新增文字按钮「测试」（`FlaskConical` + 文本），在 `apps/web/src/routes/manage-page.tsx` 打开 `QuestionTestDialog`。`apps/web/src/lib/question-test.ts` 的 `questionTestBlocker(question)` 是列表与弹窗共用的纯函数：有图片且答案坐标通过 `isValidCoordinates` 即可测试，**不要求 `ready`**；否则返回禁用原因（禁用按钮包在带 `title` 的 `span` 里，禁用态也能看到原因）。测试只读，不受 `answering` / `question_result` 锁定影响。
+- **评分镜像**：`apps/web/src/lib/scoring.ts` 复制 `apps/server/src/lib/geo.ts` 的 distance-v1：Haversine 地球半径 6371.0088 km，`scoreForDistanceMeters = clamp(round(100 × e^(−10 × d_m / 5,650,000)), 0, 100)`；`evaluateGuess` 返回 `distanceKm`、`distanceMeters`（= km × 1000，评分实际使用值）与整数 `score`。字段映射显式注明：前端 `lon`、服务端契约 `lng`，都是 WGS84 经度。`scoring.test.ts` 直接 import 服务端 `geo.ts`，对 121 组坐标对与距离表断言距离 / 分数完全相等，公式一改两边测试同时失败。
+- **不泄露答案**：弹窗提交前只渲染图片（`alt` 为「题目图片」，不含地点名）与地图，不渲染 `locationName` / `description` / `note` / `tags`；`LocationPicker` 不传 `focus`，初始仍是中国默认视野；标记数组为空，因此不会提前出现正确答案标记。
+- **提交与展示**：本地点击「提交测试选点」调用 `evaluateGuess`，显示 `formatDistance` 距离、`formatScore` 得分，以及 `formatScoreFormula(distanceMeters, score)` 的代入文本（如 `round(100 × e^(−10 × 1,234,560 ÷ 5,650,000)) = 11 分`）。提交后显示正确答案名称、`LocationIntro` 简介与坐标，并生成绿色 `correct`（正确答案）与高亮 `pick`（测试选点）两个标记，`fitMarkers` 框住两点；地图仍可搜索与平移，但不再接受新的选点（`onChange` 置空）。
+- **重置与搜索**：`open` / `question.id` 变化都会清空选点、结果与 `attempt`；「重新测试」同样重置并递增 `attempt`，它也是城市搜索 `resetKey`，会取消进行中的 Photon 请求。`enableCitySearch` / `enablePreciseSearch` 直接取房间设置，测试面板不单独保存开关；搜索仍只 `flyTo`，不写选点。测试无倒计时、无截止时间、无提交次数限制。
+- **布局**：复用 `components/ui/dialog.tsx`，内容区 `max-h-[95dvh] overflow-y-auto`、头部与底部操作栏 sticky，`lg:` 以上两栏、以下单栏，手机可整页滚动；图片复用 `ImagePanel`、地图复用 `LocationPicker`，不新增依赖、不改 `components/ui/map.tsx`。
