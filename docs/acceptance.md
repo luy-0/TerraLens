@@ -630,4 +630,5 @@
 | `git diff --check` | `terralens-question-test-answer-diff-check.log` | 0 | 无空白错误 |
 
 - 本轮断言：选点前「西湖断桥」与答案坐标可见、`正确答案` 标记存在且不可拖动、`flyTo` 中心为答案、简介「白堤」与结果区仍不出现；点击地图后正确答案与「测试选点」并存，试答点 `draggable=true`，真实 `onDragEnd` 拖动后坐标与标记位置更新、提交公式等于拖动后 `evaluateGuess`、全程 `fitBounds` 未被调用；提交后仍调用 `fitBounds`；重新测试 / 关闭重开 / 换题保留正确答案并清空试答与结果。
-- 未覆盖：浏览器 E2E（`tests/e2e` 冻结）、实体手机拖动 / 投屏对照、部署与本轮提交（用户未要求）；未改业务数据、未重启服务或 MapTiler。
+- 未覆盖：浏览器 E2E（`tests/e2e` 冻结）、实体手机拖动 / 投屏对照；未改业务数据、未重启 MapTiler。
+- 提交 **`2cba8c3`**，已部署到本机正式 Node（新 PID 85279，release `data/releases/20261117-161039`）；本轮只跑定向 Vitest 12 项 + `typecheck` + `build`，未跑全量 / E2E，详见 `docs/deployment-2026-11-17-question-test-answer.md`。
