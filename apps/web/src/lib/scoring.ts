@@ -14,7 +14,7 @@ export type GeoCoordinates = { lon: number; lat: number };
 const EARTH_RADIUS_KM = 6371.0088;
 
 /** distance-v1 的指数衰减尺度（米）。 */
-export const SCORE_DECAY_METERS = 5_650_000;
+export const SCORE_DECAY_METERS = 10_000_000;
 
 export function isValidCoordinates(value: {
   lon: number;
@@ -46,7 +46,7 @@ export function haversineKm(a: GeoCoordinates, b: GeoCoordinates): number {
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** distance-v1：round(100 × e^(-10 × d / 5,650,000))，d 为米。 */
+/** distance-v1：round(100 × e^(-10 × d / D))，d 为米。 */
 export function scoreForDistanceMeters(distanceMeters: number, decayMeters = SCORE_DECAY_METERS): number {
   if (!Number.isFinite(decayMeters) || decayMeters <= 0) throw new Error("评分参数 D 必须大于 0");
   if (!Number.isFinite(distanceMeters) || distanceMeters < 0) {
@@ -95,7 +95,7 @@ const decayFormatter = new Intl.NumberFormat("zh-CN");
 
 /**
  * 带入本次数值的评分公式，例：
- * `round(100 × e^(−10 × 1,234,560 ÷ 5,650,000)) = 11 分`。
+ * `round(100 × e^(−10 × 1,234,560 ÷ 10,000,000)) = 29 分`。
  * 显示的距离就是评分实际使用的米数，便于房主核对。
  */
 export function formatScoreFormula(

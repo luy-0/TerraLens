@@ -44,7 +44,7 @@ describe('identity, admin sessions and permissions', () => {
     };
     expect(data.room.joinCode).toMatch(/^[0-9]{6}$/);
     expect(data.room.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 60,
       enableCitySearch: false,
       enablePreciseSearch: false,

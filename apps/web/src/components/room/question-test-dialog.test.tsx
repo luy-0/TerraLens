@@ -285,7 +285,7 @@ describe("QuestionTestDialog 本地评分", () => {
       `${expected.score} 分`,
     );
     expect(screen.getByTestId("question-test-formula").textContent).toContain(
-      "5,650,000",
+      "10,000,000",
     );
 
     // 答案名称与坐标始终可见；简介在提交后才补充展示。

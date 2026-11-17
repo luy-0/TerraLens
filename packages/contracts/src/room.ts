@@ -116,7 +116,7 @@ export const CreateRoomRequestSchema = Type.Object(
     $id: 'CreateRoomRequest',
     additionalProperties: false,
     description:
-      '可选覆盖默认设置；默认 D=5650000 米、每题 60 秒、搜索关闭、无展示名称。题数由房主保存的有序选题列表派生，新房间初始为 0 题。',
+      '可选覆盖默认设置；默认 D=10000000 米、每题 60 秒、搜索关闭、无展示名称。题数由房主保存的有序选题列表派生，新房间初始为 0 题。',
   },
 );
 

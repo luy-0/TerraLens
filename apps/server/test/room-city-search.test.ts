@@ -34,7 +34,7 @@ describe('房间城市搜索 / 精确搜索开关', () => {
     const host = new TestClient(test.app);
     const defaults = await createRoom(host);
     expect(defaults.room.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 60,
       enableCitySearch: false,
       enablePreciseSearch: false,
@@ -51,7 +51,7 @@ describe('房间城市搜索 / 精确搜索开关', () => {
     });
     expect(both.status).toBe(201);
     expect(both.data.room.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 15,
       enableCitySearch: true,
       enablePreciseSearch: true,
@@ -65,7 +65,7 @@ describe('房间城市搜索 / 精确搜索开关', () => {
     );
     expect(preciseOnly.status).toBe(201);
     expect(preciseOnly.data.room.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 60,
       enableCitySearch: true,
       enablePreciseSearch: true,
@@ -83,7 +83,7 @@ describe('房间城市搜索 / 精确搜索开关', () => {
 
     const precise = await patch({ enablePreciseSearch: true });
     expect(precise.data.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 90,
       enableCitySearch: true,
       enablePreciseSearch: true,
@@ -92,7 +92,7 @@ describe('房间城市搜索 / 精确搜索开关', () => {
     // 只关闭 precise：city 保持不变。
     const cityOnly = await patch({ enablePreciseSearch: false });
     expect(cityOnly.data.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 90,
       enableCitySearch: true,
       enablePreciseSearch: false,
@@ -101,7 +101,7 @@ describe('房间城市搜索 / 精确搜索开关', () => {
     // 关闭 city 且没有显式 precise=true：精确搜索一并关闭。
     const bothOff = await patch({ enableCitySearch: false });
     expect(bothOff.data.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 90,
       enableCitySearch: false,
       enablePreciseSearch: false,
@@ -113,7 +113,7 @@ describe('房间城市搜索 / 精确搜索开关', () => {
       enablePreciseSearch: true,
     });
     expect(conflict.data.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 90,
       enableCitySearch: true,
       enablePreciseSearch: true,
@@ -123,7 +123,7 @@ describe('房间城市搜索 / 精确搜索开关', () => {
     await patch({ enablePreciseSearch: false });
     const cityOnlyAgain = await patch({ enableCitySearch: true });
     expect(cityOnlyAgain.data.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 90,
       enableCitySearch: true,
       enablePreciseSearch: false,
@@ -169,7 +169,7 @@ describe('房间城市搜索 / 精确搜索开关', () => {
       `/api/rooms/${code}/admin`,
     );
     expect(unchanged.data.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 60,
       enableCitySearch: false,
       enablePreciseSearch: false,
@@ -236,7 +236,7 @@ describe('房间城市搜索 / 精确搜索开关', () => {
     });
     const waiting = await createSession(host, code);
     expect(waiting.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 60,
       enableCitySearch: false,
       enablePreciseSearch: false,
@@ -258,7 +258,7 @@ describe('房间城市搜索 / 精确搜索开关', () => {
       `/api/rooms/${code}/session`,
     );
     expect(synced.data.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 60,
       enableCitySearch: true,
       enablePreciseSearch: true,
@@ -336,7 +336,7 @@ describe('房间城市搜索 / 精确搜索开关', () => {
     );
     expect(copied.status).toBe(201);
     expect(copied.data.room.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 45,
       enableCitySearch: true,
       enablePreciseSearch: true,
@@ -370,7 +370,7 @@ describe('房间城市搜索 / 精确搜索开关', () => {
       `/api/rooms/${code}/admin`,
     );
     expect(admin.data.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 30,
       enableCitySearch: true,
       enablePreciseSearch: false,
@@ -381,7 +381,7 @@ describe('房间城市搜索 / 精确搜索开关', () => {
       `/api/rooms/${code}/session`,
     );
     expect(sessionView.data.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 30,
       enableCitySearch: true,
       enablePreciseSearch: false,

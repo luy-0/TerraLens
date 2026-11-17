@@ -30,9 +30,9 @@ export function haversineKm(a: Coordinates, b: Coordinates): number {
 }
 
 /** distance-v1 的指数衰减尺度（米）。 */
-export const SCORE_DECAY_METERS = 5_650_000;
+export const SCORE_DECAY_METERS = 10_000_000;
 
-/** distance-v1：round(100 × e^(-10 × d / 5,650,000))，d 为米。 */
+/** distance-v1：round(100 × e^(-10 × d / D))，d 为米。 */
 export function scoreForDistanceMeters(distanceMeters: number, decayMeters = SCORE_DECAY_METERS): number {
   if (!Number.isFinite(decayMeters) || decayMeters <= 0) throw new Error("评分参数 D 必须大于 0");
   if (!Number.isFinite(distanceMeters) || distanceMeters < 0) {

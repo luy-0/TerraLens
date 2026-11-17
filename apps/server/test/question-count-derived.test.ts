@@ -50,7 +50,7 @@ describe('题数由有序选题列表派生', () => {
     const host = new TestClient(test.app);
     const created = await createRoom(host);
     expect(created.room.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 60,
       enableCitySearch: false,
       enablePreciseSearch: false,
@@ -102,7 +102,7 @@ describe('题数由有序选题列表派生', () => {
     const session = await createSession(host, code);
     expect(session.questionCount).toBe(1);
     expect(session.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 60,
       enableCitySearch: false,
       enablePreciseSearch: false,
@@ -239,7 +239,7 @@ describe('题数由有序选题列表派生', () => {
     );
     expect(synced.data.questionCount).toBe(3);
     expect(synced.data.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 30,
       enableCitySearch: false,
       enablePreciseSearch: false,
@@ -401,7 +401,7 @@ describe('题数由有序选题列表派生', () => {
     );
     expect(adminBefore.status).toBe(200);
     expect(adminBefore.data.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 10,
       enableCitySearch: false,
       enablePreciseSearch: false,
@@ -412,7 +412,7 @@ describe('题数由有序选题列表派生', () => {
       `/api/rooms/${code}/session`,
     );
     expect(sessionBefore.data.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 10,
       enableCitySearch: false,
       enablePreciseSearch: false,
@@ -477,7 +477,7 @@ describe('题数由有序选题列表派生', () => {
     const session = await createSession(host, code);
     expect(session.questionCount).toBe(1);
     expect(session.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 20,
       enableCitySearch: false,
       enablePreciseSearch: false,

@@ -106,7 +106,7 @@ export function RoomSettingsCard({
         <div className="space-y-2">
           <Label htmlFor="room-score-decay">评分参数 D（米）</Label>
           <Input id="room-score-decay" type="number" min={1} max={MAX_SCORE_DECAY_METERS} step={1} value={decay} disabled={locked || saving} onChange={event => setDecay(event.target.value)} aria-invalid={!validDecay} />
-          <p className="text-muted-foreground text-xs">D 越大评分越宽松，越小越严格。默认 5,650,000 米；允许 1–100,000,000 米的整数。</p>
+          <p className="text-muted-foreground text-xs">D 越大评分越宽松，越小越严格。默认 10,000,000 米；允许 1–100,000,000 米的整数。</p>
           {!validDecay && <p role="alert" className="text-destructive text-xs">请输入范围内的正整数。</p>}
           {!locked && <Button size="sm" variant="ghost" onClick={() => setDecay(String(DEFAULT_SCORE_DECAY_METERS))}>恢复默认 D</Button>}
         </div>

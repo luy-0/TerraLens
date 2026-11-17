@@ -110,9 +110,9 @@ describe("前端评分与服务端 geo.ts 一致", () => {
 
   it("距离表与 0–100 整数分口径一致", () => {
     for (const [distanceKm, expected] of DISTANCE_ROWS) {
-      expect(scoreForDistanceKm(distanceKm), `${distanceKm} km`).toBe(expected);
+      expect(scoreForDistanceKm(distanceKm, 5_650_000), `${distanceKm} km`).toBe(expected);
     }
-    expect(SCORE_DECAY_METERS).toBe(5_650_000);
+    expect(SCORE_DECAY_METERS).toBe(10_000_000);
   });
 
   it("经度 / 纬度顺序不会被写反", () => {
@@ -148,15 +148,15 @@ describe("前端评分与服务端 geo.ts 一致", () => {
 
 describe("测试弹窗的公式文案", () => {
   it("把本次距离与分数代入公式文本", () => {
-    const text = formatScoreFormula(1_234_560, 11);
+    const text = formatScoreFormula(1_234_560, 29);
     expect(text).toBe(
-      "round(100 × e^(−10 × 1,234,560 ÷ 5,650,000)) = 11 分",
+      "round(100 × e^(−10 × 1,234,560 ÷ 10,000,000)) = 29 分",
     );
   });
 
   it("小数米数最多显示两位，仍与评分使用值一致", () => {
     expect(formatScoreFormula(1234.5678, 100)).toBe(
-      "round(100 × e^(−10 × 1,234.57 ÷ 5,650,000)) = 100 分",
+      "round(100 × e^(−10 × 1,234.57 ÷ 10,000,000)) = 100 分",
     );
   });
 });

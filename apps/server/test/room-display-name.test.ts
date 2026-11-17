@@ -75,7 +75,7 @@ describe('房间展示名称', () => {
     expect(patched.status).toBe(200);
     expect(patched.data.displayName).toBe('山河测试房');
     expect(patched.data.settings).toEqual({
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       answerDurationSeconds: 90,
       enableCitySearch: false,
       enablePreciseSearch: false,

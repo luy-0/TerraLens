@@ -8,7 +8,7 @@
     "scoreDecayMeters": {
       "minimum": 1,
       "maximum": 100000000,
-      "description": "评分参数 D（米），默认 5650000；越大越宽松。",
+      "description": "评分参数 D（米），默认 10000000；越大越宽松。",
       "type": "integer"
     },
     "answerDurationSeconds": {

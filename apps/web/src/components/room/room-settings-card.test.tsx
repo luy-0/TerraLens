@@ -15,7 +15,7 @@ const BASE: RoomSettings = {
   displayName: "",
   enableCitySearch: false,
   enablePreciseSearch: false,
-  scoreDecayMeters: 5_650_000,
+  scoreDecayMeters: 10_000_000,
   questionIds: [],
 };
 
@@ -63,7 +63,7 @@ describe("RoomSettingsCard 城市搜索开关", () => {
       displayName: "",
       enableCitySearch: true,
       enablePreciseSearch: false,
-  scoreDecayMeters: 5_650_000,
+  scoreDecayMeters: 10_000_000,
       questionIds: [],
     });
   });
@@ -85,7 +85,7 @@ describe("RoomSettingsCard 城市搜索开关", () => {
       displayName: "",
       enableCitySearch: false,
       enablePreciseSearch: false,
-  scoreDecayMeters: 5_650_000,
+  scoreDecayMeters: 10_000_000,
       questionIds: [],
     });
   });
@@ -148,7 +148,7 @@ describe("RoomSettingsCard 精确搜索开关联动", () => {
       displayName: "",
       enableCitySearch: true,
       enablePreciseSearch: true,
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       questionIds: [],
     });
   });
@@ -161,7 +161,7 @@ describe("RoomSettingsCard 精确搜索开关联动", () => {
         ...BASE,
         enableCitySearch: true,
         enablePreciseSearch: true,
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       },
     });
 
@@ -178,7 +178,7 @@ describe("RoomSettingsCard 精确搜索开关联动", () => {
       displayName: "",
       enableCitySearch: false,
       enablePreciseSearch: false,
-  scoreDecayMeters: 5_650_000,
+  scoreDecayMeters: 10_000_000,
       questionIds: [],
     });
   });
@@ -191,7 +191,7 @@ describe("RoomSettingsCard 精确搜索开关联动", () => {
         ...BASE,
         enableCitySearch: true,
         enablePreciseSearch: true,
-      scoreDecayMeters: 5_650_000,
+      scoreDecayMeters: 10_000_000,
       },
     });
 
@@ -205,7 +205,7 @@ describe("RoomSettingsCard 精确搜索开关联动", () => {
       displayName: "",
       enableCitySearch: true,
       enablePreciseSearch: false,
-  scoreDecayMeters: 5_650_000,
+  scoreDecayMeters: 10_000_000,
       questionIds: [],
     });
   });
@@ -240,7 +240,7 @@ describe("RoomSettingsCard 房间展示名称", () => {
       displayName: "山河测试房",
       enableCitySearch: false,
       enablePreciseSearch: false,
-  scoreDecayMeters: 5_650_000,
+  scoreDecayMeters: 10_000_000,
       questionIds: [],
     });
   });

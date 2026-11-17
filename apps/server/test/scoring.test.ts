@@ -30,6 +30,7 @@ const DISTANCE_ROWS: Array<[number, number]> = [
 ];
 
 describe('distance-v1 scoring', () => {
+  it('defaults D to ten million meters', () => { expect(scoreForDistanceKm(400)).toBe(67); });
   it('adjusts scores with D and rejects invalid D', () => {
     expect(scoreForDistanceKm(400, 2_825_000)).toBe(24);
     expect(scoreForDistanceKm(400, 5_650_000)).toBe(49);
@@ -38,9 +39,9 @@ describe('distance-v1 scoring', () => {
   });
   it('matches the documented distance score table', () => {
     for (const [distanceKm, expected] of DISTANCE_ROWS) {
-      expect(scoreForDistanceKm(distanceKm), `${distanceKm} km`).toBe(expected);
+      expect(scoreForDistanceKm(distanceKm, 5_650_000), `${distanceKm} km`).toBe(expected);
       expect(
-        scoreForDistanceMeters(distanceKm * 1000),
+        scoreForDistanceMeters(distanceKm * 1000, 5_650_000),
         `${distanceKm * 1000} m`,
       ).toBe(expected);
     }
@@ -48,26 +49,26 @@ describe('distance-v1 scoring', () => {
 
   it('converts km inputs to meters before scoring', () => {
     for (const distanceKm of [0, 0.35, 1, 25, 111.195, 5650]) {
-      expect(scoreForDistanceKm(distanceKm)).toBe(
-        scoreForDistanceMeters(distanceKm * 1000),
+      expect(scoreForDistanceKm(distanceKm, 5_650_000)).toBe(
+        scoreForDistanceMeters(distanceKm * 1000, 5_650_000),
       );
     }
-    expect(scoreForDistanceMeters(565_000)).toBe(37);
-    expect(scoreForDistanceMeters(5_650_000)).toBe(0);
+    expect(scoreForDistanceMeters(565_000, 5_650_000)).toBe(37);
+    expect(scoreForDistanceMeters(5_650_000, 5_650_000)).toBe(0);
   });
 
   it('rounds to the nearest integer instead of truncating', () => {
-    expect(scoreForDistanceKm(25)).toBe(96);
-    expect(scoreForDistanceKm(50)).toBe(92);
-    expect(scoreForDistanceKm(100)).toBe(84);
-    expect(scoreForDistanceKm(200)).toBe(70);
-    expect(scoreForDistanceKm(2500)).toBe(1);
-    expect(scoreForDistanceMeters(2_993_560)).toBe(0);
+    expect(scoreForDistanceKm(25, 5_650_000)).toBe(96);
+    expect(scoreForDistanceKm(50, 5_650_000)).toBe(92);
+    expect(scoreForDistanceKm(100, 5_650_000)).toBe(84);
+    expect(scoreForDistanceKm(200, 5_650_000)).toBe(70);
+    expect(scoreForDistanceKm(2500, 5_650_000)).toBe(1);
+    expect(scoreForDistanceMeters(2_993_560, 5_650_000)).toBe(0);
   });
 
   it('clamps scores to 0–100 and always returns an integer', () => {
     for (const distanceKm of [0, 0.0001, 1.1, 7.7, 123.456, 1000, 20000]) {
-      const score = scoreForDistanceKm(distanceKm);
+      const score = scoreForDistanceKm(distanceKm, 5_650_000);
       expect(Number.isInteger(score)).toBe(true);
       expect(score).toBeGreaterThanOrEqual(0);
       expect(score).toBeLessThanOrEqual(100);
