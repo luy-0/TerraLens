@@ -68,6 +68,9 @@ function assertStrictRoomSettingsTypes(settings: unknown): void {
   ) {
     throw badRequest('enablePreciseSearch 必须是布尔值。');
   }
+  if ('displayName' in record && typeof record.displayName !== 'string') {
+    throw badRequest('displayName 必须是字符串。');
+  }
 }
 
 /**
@@ -267,8 +270,12 @@ export async function registerRoomRoutes(
     ): Promise<RoomAdminView> => {
       const room = rooms.getByJoinCode(request.params.joinCode);
       identity.requireAdmin(request, room);
+      const previousDisplayName = room.displayName;
       const updated = rooms.updateSettings(room, request.body);
-      sessions.syncWaitingSession(updated);
+      const synced = sessions.syncWaitingSession(updated);
+      if (!synced && updated.displayName !== previousDisplayName) {
+        sessions.publishRoomStateFor(updated);
+      }
       return rooms.getAdminView(updated);
     },
   );

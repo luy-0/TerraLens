@@ -115,7 +115,14 @@ export function ManagePage() {
   const initialTabSet = useRef(false);
   const validCode = isValidRoomCode(code);
 
-  usePageTitle(room ? `准备与主持 · ${room.code} · 山河图寻` : "房间管理 · 山河图寻");
+  const displayName = room?.settings.displayName ?? "";
+  usePageTitle(
+    room
+      ? displayName
+        ? `准备与主持 · ${displayName} · 山河图寻`
+        : `准备与主持 · ${room.code} · 山河图寻`
+      : "房间管理 · 山河图寻",
+  );
 
   const fetchRoom = useCallback(async () => {
     if (!validCode) {
@@ -534,9 +541,15 @@ export function ManagePage() {
 
       <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-16 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-muted-foreground text-xs">房间号</p>
-            <div className="mt-0.5 flex items-center gap-3">
+          <div className="min-w-0">
+            {room.settings.displayName ? (
+              <h1 className="text-xl font-semibold leading-snug break-words">
+                {room.settings.displayName}
+              </h1>
+            ) : (
+              <p className="text-muted-foreground text-xs">房间号</p>
+            )}
+            <div className="mt-0.5 flex flex-wrap items-center gap-3">
               <RoomCode code={room.code} size="lg" />
               {room.activeSession && <PhaseBadge phase={room.activeSession.phase} />}
             </div>

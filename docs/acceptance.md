@@ -528,3 +528,45 @@
 - 只读检查：`/api/health` 回环 / LAN / Tailscale 均 200；`/` 三地址 200 且引用 `/assets/index-BBBc4n_d.js` + `/assets/index-yke31ntE.css`；线上 JS / CSS sha256 与 release 逐字节一致（`a14b7ff7…` / `09a33a0c…`）；bundle 命中 `enablePreciseSearch` / `photon.komoot.io` / `允许精确搜索` / `允许城市搜索` / `查看大图` / `退出地图全屏`；`/admin` 404。
 - 新后端代码探针（无写入）：`PATCH /api/rooms/000000/settings` + `{"enablePreciseSearch":"true"}` → 400 `validation_error`；合法 `{"enablePreciseSearch":true}` 对不存在房间 → 404 `room_not_found`。
 - 未做业务写入验收、未跑浏览器 E2E、未做真机 / 弱网 / Photon 限流验收；未启动或重启 MapTiler。回滚到 `20261116-231150/{web,maps}` 并精确重启 PID 19844 即可。
+
+## 21. 2026-11-17 房间展示名称
+
+- 口径：独立追加，不回写第 1–20 节历史结论；其他窗口的地图 / 图片预览 / 全屏与共享文档改动保留。
+- 状态：**自动化验证通过并已提交**；未运行浏览器 E2E，未做实体手机 / 投屏验收。部署记录见 `docs/deployment-2026-11-17-room-display-name.md`（随后单独提交）。
+- ADR：`docs/adr/2026-11-17-room-display-name.md`。
+- 迁移：`apps/server/drizzle/0005_broad_namora.sql`，`rooms.display_name TEXT NOT NULL DEFAULT ''`。
+
+### 21.1 实现范围（已落盘）
+
+- 契约：新增 `RoomDisplayNameSchema`、`MAX_ROOM_DISPLAY_NAME_LENGTH=60`；`PublicRoomInfo` / `RoomAdminView` 增加 `displayName`；`SessionBase` 增加 `roomDisplayName`；SSE `RoomStateEvent` 增加 `roomDisplayName`；`UpdateRoomSettingsRequest.displayName` 可选。
+- 服务端：`rooms.display_name` 独立列；新房间默认 `''`、迁移旧房间补 `''`；服务端 trim 后按 Unicode 码点校验 ≤60；PATCH 支持仅传 `displayName`，不写入 `settings_json`；等待阶段同步、进行中 `409 room_locked`；复制房间继承名称；公开信息、SSE、赛次管理 / 玩家视图传递当前名称。名称变更在等待阶段触发 SSE 安全摘要推送。
+- 前端：`Room` / `RoomPublicInfo` / 实时视图映射新增字段；设置卡新增“房间展示名称”输入、字符计数、超限提示与 trim 保存；房主页顶部优先显示名称（空串回退房间号），玩家顶部标题优先显示名称并允许长名称换行；`document.title` 同样回退原标题。
+- 文档：`docs/api.md`、`docs/data-model.md`、`docs/product-requirements.md`、本 ADR 已同步。
+
+### 21.2 逐命令真实结果
+
+| 命令 | 真实 exit | 结果 |
+| --- | --- | --- |
+| `pnpm --filter @terralens/contracts build` | 0 | contracts 构建通过 |
+| `pnpm schemas` | 0 | 56 个 JSON Schema 生成成功（新增 `RoomDisplayName`） |
+| `pnpm db:generate` | 0 | 生成 `0005_broad_namora.sql` |
+| `pnpm db:check` | 0 | `Everything's fine` |
+| `pnpm typecheck` | 0 | contracts + web + server 全通过 |
+| `pnpm test:server` | 0 | **18 files / 95 tests passed**（新增 `test/room-display-name.test.ts` 8 例；`sse.test.ts` 增加名称断言） |
+| `pnpm test:web` | 0 | **17 files / 105 tests passed**（`room-settings-card.test.tsx` 新增 3 例） |
+| `pnpm build` | 0 | contracts → web → server；`dist/assets/index-CAAmM0ir.js` 867.10 kB、`index-D28RrE5R.css` 137.18 kB（工作区完整构建） |
+
+日志保存在 `<LOCAL_TEMP_PATH>`（`schemas.log`、`db-check.log`、`typecheck.log`、`test-server.log`、`test-web.log`、`build.log` 及定向测试日志）。
+
+### 21.3 新增测试断言（真实结果，不是计划）
+
+- 后端 `apps/server/test/room-display-name.test.ts`（8 例）：新房间默认空串且公开 / 管理视图为空串；PATCH 仅改名称并 trim、`settingsJson` 不含 `displayName`、空串可清除；60 个 emoji 码点接受、61 个拒绝且不落库、数字 / `null` / 布尔 / 数组 400；等待阶段修改不推进 `phaseVersion` 且管理 / 玩家 / 公开视图同步；进行中 409 `room_locked` 且房间与赛次保持原值；复制房间继承名称；无本房间管理会话的玩家返回 401、其他房间房主返回 403（均 `admin_required`）且名称保持原值；创建时可直接命名；不带 `display_name` 的旧式插入由列默认值补空串。
+- 后端 `apps/server/test/sse.test.ts`：初始 `room-state.roomDisplayName` 为空串；PATCH 名称后收到新的 `room-state`，`roomDisplayName` 为 trim 后名称且 `session.phase` 保持 waiting；安全摘要序列化仍不含答案 / 坐标 / 昵称。
+- 前端 `apps/web/src/components/room/room-settings-card.test.tsx`（新增 3 例）：保存时 trim；61 个 emoji 码点提示并禁用保存，60 个允许保存；锁定态输入框 disabled 且无保存按钮。原有 4 组城市 / 精确搜索用例同步加入 `displayName: \"\"`。
+
+### 21.4 明确的未覆盖 / 现场复核项
+
+- **未运行** `pnpm test:e2e` / 任何 Playwright 浏览器流程（`tests/e2e` 按本轮要求冻结）。
+- **未做实体手机 / 投屏验收**：长名称在手机顶部的换行、投屏大屏视觉、超长中文与 emoji 混排在真实浏览器的效果属现场复核。
+- 未做业务写入验收（未建房、未改设置、未提交答案）；未启动 / 重启 MapTiler，未改动 `pre-test-mapcn`。
+- 名称不是唯一键，不做敏感词 / 重复检查；历史赛次只显示房间当前名称，不保留旧名称快照，符合本轮“不做快照”的范围。

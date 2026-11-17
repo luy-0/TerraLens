@@ -44,6 +44,13 @@ export const PlayerSummarySchema = Type.Object(
   { $id: 'PlayerSummary', additionalProperties: false },
 );
 
+/** 房间展示名称。空字符串表示未设置；服务端按 Unicode 码点校验上限并 trim 首尾。 */
+export const RoomDisplayNameSchema = Type.String({
+  $id: 'RoomDisplayName',
+  description:
+    '房间展示名称；最多 60 个 Unicode 码点，首尾空白由服务端去除；空字符串表示未设置。',
+});
+
 export const RoomSettingsSchema = Type.Object(
   {
     answerDurationSeconds: Type.Integer({
@@ -116,6 +123,8 @@ export type QuestionMissingField = Static<typeof QuestionMissingFieldSchema>;
  * 服务端以绝对时间校验：早于揭题时刻拒绝提交与手动结束，客户端据此隐藏图片 / 题干 / 地图操作。
  */
 export const QUESTION_REVEAL_DELAY_MS = 5000;
+
+export const MAX_ROOM_DISPLAY_NAME_LENGTH = 60;
 
 export const DEFAULT_ANSWER_DURATION_SECONDS = 60;
 export const MIN_ANSWER_DURATION_SECONDS = 10;

@@ -12,6 +12,7 @@ import { RoomSettingsCard } from "./room-settings-card";
 
 const BASE: RoomSettings = {
   answerSeconds: 60,
+  displayName: "",
   enableCitySearch: false,
   enablePreciseSearch: false,
   questionIds: [],
@@ -58,6 +59,7 @@ describe("RoomSettingsCard 城市搜索开关", () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith({
       answerSeconds: 60,
+      displayName: "",
       enableCitySearch: true,
       enablePreciseSearch: false,
       questionIds: [],
@@ -78,6 +80,7 @@ describe("RoomSettingsCard 城市搜索开关", () => {
 
     expect(onSave).toHaveBeenCalledWith({
       answerSeconds: 90,
+      displayName: "",
       enableCitySearch: false,
       enablePreciseSearch: false,
       questionIds: [],
@@ -139,6 +142,7 @@ describe("RoomSettingsCard 精确搜索开关联动", () => {
     fireEvent.click(screen.getByRole("button", { name: /保存设置/ }));
     expect(onSave).toHaveBeenCalledWith({
       answerSeconds: 60,
+      displayName: "",
       enableCitySearch: true,
       enablePreciseSearch: true,
       questionIds: [],
@@ -166,6 +170,7 @@ describe("RoomSettingsCard 精确搜索开关联动", () => {
     fireEvent.click(screen.getByRole("button", { name: /保存设置/ }));
     expect(onSave).toHaveBeenCalledWith({
       answerSeconds: 60,
+      displayName: "",
       enableCitySearch: false,
       enablePreciseSearch: false,
       questionIds: [],
@@ -190,6 +195,7 @@ describe("RoomSettingsCard 精确搜索开关联动", () => {
     fireEvent.click(screen.getByRole("button", { name: /保存设置/ }));
     expect(onSave).toHaveBeenCalledWith({
       answerSeconds: 60,
+      displayName: "",
       enableCitySearch: true,
       enablePreciseSearch: false,
       questionIds: [],
@@ -207,5 +213,55 @@ describe("RoomSettingsCard 精确搜索开关联动", () => {
     }
     expect(screen.queryByRole("button", { name: /保存设置/ })).toBeNull();
     expect(onSave).not.toHaveBeenCalled();
+  });
+});
+
+describe("RoomSettingsCard 房间展示名称", () => {
+  it("保存时 trim 首尾空白并随请求传出", () => {
+    const onSave = vi.fn();
+    renderCard({ onSave });
+
+    const input = screen.getByLabelText("房间展示名称") as HTMLInputElement;
+    expect(input.value).toBe("");
+    fireEvent.change(input, { target: { value: "  山河测试房  " } });
+    fireEvent.click(screen.getByRole("button", { name: /保存设置/ }));
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({
+      answerSeconds: 60,
+      displayName: "山河测试房",
+      enableCitySearch: false,
+      enablePreciseSearch: false,
+      questionIds: [],
+    });
+  });
+
+  it("超过 60 个 Unicode 码点时提示并禁止保存", () => {
+    const onSave = vi.fn();
+    renderCard({ onSave });
+
+    const input = screen.getByLabelText("房间展示名称") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "🌏".repeat(61) } });
+    expect(screen.getByText("房间展示名称最多 60 个字符。")).toBeTruthy();
+    const save = screen.getByRole("button", { name: /保存设置/ }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.click(save);
+    expect(onSave).not.toHaveBeenCalled();
+
+    // 60 个码点（120 个 UTF-16 单元）应允许保存，证明按码点而非长度计数。
+    fireEvent.change(input, { target: { value: "🌏".repeat(60) } });
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ displayName: "🌏".repeat(60) }),
+    );
+  });
+
+  it("锁定态输入框只读且不提供保存", () => {
+    renderCard({ locked: true, settings: { ...BASE, displayName: "锁定房间" } });
+    const input = screen.getByLabelText("房间展示名称") as HTMLInputElement;
+    expect(input.disabled).toBe(true);
+    expect(input.value).toBe("锁定房间");
+    expect(screen.queryByRole("button", { name: /保存设置/ })).toBeNull();
   });
 });

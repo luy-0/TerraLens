@@ -5,6 +5,7 @@ import {
   IsoDateTimeSchema,
   JoinCodeSchema,
   PlayerSummarySchema,
+  RoomDisplayNameSchema,
   RoomSettingsSchema,
   ScoringVersionSchema,
 } from './common.js';
@@ -36,6 +37,7 @@ export const SessionQuestionPublicSchema = Type.Object(
 const sessionBaseProperties = {
   id: Type.String({ minLength: 1 }),
   roomCode: JoinCodeSchema,
+  roomDisplayName: RoomDisplayNameSchema,
   sequence: Type.Integer({ minimum: 1 }),
   phase: GamePhaseSchema,
   phaseVersion: Type.Integer({ minimum: 0 }),

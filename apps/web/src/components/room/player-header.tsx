@@ -11,12 +11,14 @@ import type { GamePhase, PlayerIdentity } from "@/lib/api/types";
 
 export function PlayerHeader({
   code,
+  displayName,
   me,
   phase,
   connection,
   onEditNickname,
 }: {
   code: string;
+  displayName: string;
   me: PlayerIdentity;
   phase?: GamePhase;
   connection: ConnectionState;
@@ -24,18 +26,32 @@ export function PlayerHeader({
 }) {
   return (
     <header className="bg-background/88 sticky top-0 z-30 border-b backdrop-blur-md">
-      <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-3 sm:px-6">
+      <div className="mx-auto flex min-h-14 w-full max-w-5xl items-center gap-2 px-3 py-2 sm:px-6">
         <Brand compact className="shrink-0" />
         <span className="bg-border mx-1 hidden h-4 w-px sm:block" />
-        <span className="text-muted-foreground hidden items-center gap-1 text-xs sm:flex">
-          房间
-          <RoomCode code={code} size="sm" className="text-foreground" />
-        </span>
-        <span className="text-muted-foreground font-mono text-xs sm:hidden">
-          {code}
-        </span>
+        <div className="min-w-0 flex-1">
+          {displayName ? (
+            <>
+              <p
+                className="text-sm font-medium leading-snug break-words"
+                title={displayName}
+              >
+                {displayName}
+              </p>
+              <span className="text-muted-foreground mt-0.5 flex items-center gap-1 text-[10px]">
+                房间
+                <RoomCode code={code} size="sm" className="text-foreground" />
+              </span>
+            </>
+          ) : (
+            <span className="text-muted-foreground flex items-center gap-1 text-xs">
+              <span className="hidden sm:inline">房间</span>
+              <RoomCode code={code} size="sm" className="text-foreground" />
+            </span>
+          )}
+        </div>
         {phase && (
-          <span className="text-muted-foreground hidden rounded-full border px-2 py-0.5 text-[10px] md:inline">
+          <span className="text-muted-foreground hidden shrink-0 rounded-full border px-2 py-0.5 text-[10px] md:inline">
             {phase === "waiting"
               ? "等待开始"
               : phase === "answering"
@@ -45,7 +61,7 @@ export function PlayerHeader({
                   : "已结束"}
           </span>
         )}
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           <ConnectionBadge state={connection} compact />
           <Button
             variant="ghost"

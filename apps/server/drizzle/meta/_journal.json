@@ -36,6 +36,13 @@
       "when": 1794880000001,
       "tag": "0004_lethal_black_bolt",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1794898777982,
+      "tag": "0005_broad_namora",
+      "breakpoints": true
     }
   ]
 }

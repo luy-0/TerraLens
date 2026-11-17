@@ -57,7 +57,9 @@ export function PlayerRoomPage() {
 
   usePageTitle(
     view
-      ? `${view.me.nickname} · 房间 ${code} · 山河图寻`
+      ? view.displayName
+        ? `${view.me.nickname} · ${view.displayName} · 山河图寻`
+        : `${view.me.nickname} · 房间 ${code} · 山河图寻`
       : `房间 ${code} · 山河图寻`,
   );
 
@@ -175,6 +177,7 @@ export function PlayerRoomPage() {
     <div className="min-h-dvh">
       <PlayerHeader
         code={code}
+        displayName={view.displayName}
         me={view.me}
         phase={view.session.phase}
         connection={connection}

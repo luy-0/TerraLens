@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { RoomSettings } from "@/lib/api/types";
+import { MAX_ROOM_DISPLAY_NAME_LENGTH } from "@/lib/api/types";
 import { MAX_ANSWER_DURATION_SECONDS } from "@/lib/api/types";
 import { formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,7 @@ export function RoomSettingsCard({
   onSave: (settings: RoomSettings) => void;
 }) {
   const [seconds, setSeconds] = useState(settings.answerSeconds);
+  const [displayName, setDisplayName] = useState(settings.displayName);
   const [citySearch, setCitySearch] = useState(settings.enableCitySearch);
   const [preciseSearch, setPreciseSearch] = useState(
     settings.enablePreciseSearch,
@@ -35,6 +37,10 @@ export function RoomSettingsCard({
   useEffect(() => {
     setSeconds(settings.answerSeconds);
   }, [settings.answerSeconds]);
+
+  useEffect(() => {
+    setDisplayName(settings.displayName);
+  }, [settings.displayName]);
 
   useEffect(() => {
     setCitySearch(settings.enableCitySearch);
@@ -58,14 +64,18 @@ export function RoomSettingsCard({
   };
 
   const selectedCount = settings.questionIds.length;
+  const trimmedDisplayName = displayName.trim();
+  const displayNameLength = Array.from(trimmedDisplayName).length;
   const dirty =
     seconds !== settings.answerSeconds ||
+    trimmedDisplayName !== settings.displayName ||
     citySearch !== settings.enableCitySearch ||
     preciseSearch !== settings.enablePreciseSearch;
   const invalid =
     !Number.isFinite(seconds) ||
     seconds < 10 ||
-    seconds > MAX_ANSWER_DURATION_SECONDS;
+    seconds > MAX_ANSWER_DURATION_SECONDS ||
+    displayNameLength > MAX_ROOM_DISPLAY_NAME_LENGTH;
 
   return (
     <Card>
@@ -80,6 +90,42 @@ export function RoomSettingsCard({
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="room-display-name">房间展示名称</Label>
+            <span
+              className={cn(
+                "text-muted-foreground text-xs",
+                displayNameLength > MAX_ROOM_DISPLAY_NAME_LENGTH &&
+                  "text-destructive",
+              )}
+            >
+              {displayNameLength}/{MAX_ROOM_DISPLAY_NAME_LENGTH}
+            </span>
+          </div>
+          <Input
+            id="room-display-name"
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+            disabled={locked}
+            placeholder="留空则显示房间号"
+            aria-describedby="room-display-name-help"
+            className="h-9"
+          />
+          <p
+            id="room-display-name-help"
+            className="text-muted-foreground text-[11px] leading-relaxed"
+          >
+            显示在房主与玩家页顶部；留空则显示房间号。最多{" "}
+            {MAX_ROOM_DISPLAY_NAME_LENGTH} 个字符，首尾空白会自动去除。
+          </p>
+          {displayNameLength > MAX_ROOM_DISPLAY_NAME_LENGTH && (
+            <p className="text-destructive text-xs">
+              房间展示名称最多 {MAX_ROOM_DISPLAY_NAME_LENGTH} 个字符。
+            </p>
+          )}
+        </div>
+
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label>本场题数</Label>
@@ -161,6 +207,7 @@ export function RoomSettingsCard({
               onSave({
                 ...settings,
                 answerSeconds: seconds,
+                displayName: trimmedDisplayName,
                 enableCitySearch: citySearch,
                 enablePreciseSearch: preciseSearch,
               })

@@ -138,12 +138,13 @@ API_PATHS.roomEvents('012345');
 }
 ```
 
-`settings` 可省略，默认每题 60 秒、城市搜索与精确搜索均关闭（`enableCitySearch: false`、`enablePreciseSearch: false`）。`enableCitySearch` 控制玩家答题地图是否提供本地城市搜索入口；`enablePreciseSearch` 额外允许同一个入口联网搜索精确地点，**开启精确搜索必定同时开启城市搜索**。搜索只移动地图视野，不选择 / 修改坐标、不提交答案。房间设置不含题数：新房间从 0 题开始，题数完全由房主保存的有序选题列表长度派生，没有默认题数或 1–100 的业务上限。创建成功返回 201、六位数字 `joinCode`、`managementKey`，并设置 `tl_admin`；之后该房间的管理会话可再次读取这个 Key：
+`settings` 可省略，默认每题 60 秒、城市搜索与精确搜索均关闭（`enableCitySearch: false`、`enablePreciseSearch: false`）、展示名称为空串。`settings.displayName` 可选，创建时也会 trim 并按 60 个 Unicode 码点校验；它不进入 `settings_json`。`enableCitySearch` 控制玩家答题地图是否提供本地城市搜索入口；`enablePreciseSearch` 额外允许同一个入口联网搜索精确地点，**开启精确搜索必定同时开启城市搜索**。搜索只移动地图视野，不选择 / 修改坐标、不提交答案。房间设置不含题数：新房间从 0 题开始，题数完全由房主保存的有序选题列表长度派生，没有默认题数或 1–100 的业务上限。创建成功返回 201、六位数字 `joinCode`、`managementKey`，并设置 `tl_admin`；之后该房间的管理会话可再次读取这个 Key：
 
 ```json
 {
   "room": {
     "joinCode": "012345",
+    "displayName": "",
     "settings": {
       "answerDurationSeconds": 60,
       "enableCitySearch": false,
@@ -179,6 +180,7 @@ API_PATHS.roomEvents('012345');
 {
   "room": {
     "joinCode": "012345",
+    "displayName": "周六夜场",
     "settings": {
       "answerDurationSeconds": 60,
       "enableCitySearch": false,
@@ -222,18 +224,21 @@ API_PATHS.roomEvents('012345');
 
 ### 3.5 房间设置与排序
 
-`PATCH /api/rooms/:joinCode/settings`，请求体接受 `answerDurationSeconds`、`enableCitySearch` 与 `enablePreciseSearch`，至少提供一项：
+`PATCH /api/rooms/:joinCode/settings`，请求体接受 `answerDurationSeconds`、`enableCitySearch`、`enablePreciseSearch` 与可选的 `displayName`，至少提供一项：
 
 ```json
-{ "answerDurationSeconds": 90, "enableCitySearch": true, "enablePreciseSearch": true }
+{ "answerDurationSeconds": 90, "enableCitySearch": true, "enablePreciseSearch": true, "displayName": "周六夜场" }
 ```
 
+- `displayName` 是房间级独立字符串字段，**不写入 `settings_json`**。服务端 trim 首尾空白，按 Unicode 码点最多 60 个；空字符串表示未设置。新房间、旧房间迁移后均默认空串；复制房间继承名称。等待阶段可修改，进行中返回 409 `room_locked`。房主页面与玩家页面顶部展示，空串时回退显示房间号。
+- 只提交 `displayName` 也是合法 PATCH；设置字段全部缺失且没有 `displayName` 时返回 400。非字符串 `displayName` 返回 400，不接受隐式转换。
 - `answerDurationSeconds` 边界 10–1800，默认 60。
 - `enableCitySearch` / `enablePreciseSearch` 必须是布尔值，默认 `false`；旧房间 / 旧赛次缺少 `enableCitySearch` 或 `enablePreciseSearch` 时规范化为 `false`，已有 `enableCitySearch` 保留。
 - 联动规则：`enablePreciseSearch=true` 会同时开启 `enableCitySearch`（矛盾请求 `enableCitySearch=false` + `enablePreciseSearch=true` 以精确搜索为准，两者均 `true`）；关闭 `enableCitySearch` 且未显式提供 `enablePreciseSearch=true` 时精确搜索一并关闭；只关闭 `enablePreciseSearch` 时保留城市搜索。读取时 `enablePreciseSearch=true` 也强制 `enableCitySearch=true`。
-- 未提供的字段保持原值；所有设置字段都缺失返回 400。字符串 `"true"`、数字或 `null` 等非布尔原始 JSON 类型返回 400，不接受隐式转换。
+- 未提供的字段保持原值；设置字段全部缺失且没有 `displayName` 时返回 400。字符串 `"true"`、数字或 `null` 等非布尔原始 JSON 类型返回 400，不接受隐式转换。
 - **题数不是设置字段**：旧客户端的 `questionCount` 会被拒绝（`additionalProperties: false`）。题目数量恒等于 `questionIds` 有序列表长度，`RoomAdminView.questionCount` 是只读派生值，`readyQuestionCount` 是派生就绪数。
 - 进行中的赛次（`answering` / `question_result`）锁定房间设置、顺序和所用题目，修改返回 409 `room_locked`；等待阶段允许修改并同步到等待赛次。玩家始终使用当前赛次下发的 `settings`。
+- 展示名称变更会触发本房间 SSE `room-state`；`PublicRoomInfo`、`RoomAdminView`、`SessionAdminView` / `SessionPlayerView` 都包含最新值（赛次视图字段名为 `roomDisplayName`）。
 
 `PUT /api/rooms/:joinCode/questions/order`：
 
@@ -326,6 +331,8 @@ API_PATHS.roomEvents('012345');
 - 该房间有效管理 Cookie → `SessionAdminView`
 - 否则玩家 Cookie + 已加入该赛次 → `SessionPlayerView`
 - 未加入 → 403 `not_joined`
+
+两类赛次视图都包含 `roomCode` 与 `roomDisplayName`（房间当前展示名称，空串表示未设置；不是赛次快照）。
 
 玩家视图关键字段：
 
@@ -523,7 +530,7 @@ Idempotency-Key: <8–200 字符，建议 UUID>
 
 ```text
 event: room-state
-data: {"type":"room-state","roomCode":"012345","session":{"sessionId":"…","phase":"answering","phaseVersion":3,"currentIndex":0,"questionCount":2,"playerCount":4,"submissionCount":2,"serverNow":"…"}}
+data: {"type":"room-state","roomCode":"012345","roomDisplayName":"周六夜场","session":{"sessionId":"…","phase":"answering","phaseVersion":3,"currentIndex":0,"questionCount":2,"playerCount":4,"submissionCount":2,"serverNow":"…"}}
 
 event: heartbeat
 data: {"type":"heartbeat","serverNow":"…"}

@@ -6,6 +6,7 @@ import {
   PlayerSummarySchema,
   QuestionMissingFieldSchema,
   QuestionStatusSchema,
+  RoomDisplayNameSchema,
   RoomSettingsSchema,
   ScoringVersionSchema,
 } from './common.js';
@@ -71,6 +72,7 @@ export const contractSchemas = {
   JoinCode: JoinCodeSchema,
   Coordinates: CoordinatesSchema,
   PlayerSummary: PlayerSummarySchema,
+  RoomDisplayName: RoomDisplayNameSchema,
   RoomSettings: RoomSettingsSchema,
   QuestionStatus: QuestionStatusSchema,
   GamePhase: GamePhaseSchema,

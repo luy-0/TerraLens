@@ -3,6 +3,7 @@ import {
   GamePhaseSchema,
   IsoDateTimeSchema,
   JoinCodeSchema,
+  RoomDisplayNameSchema,
 } from './common.js';
 
 export const RoomSessionSummarySchema = Type.Object(
@@ -28,6 +29,7 @@ export const RoomStateEventSchema = Type.Object(
   {
     type: Type.Literal('room-state'),
     roomCode: JoinCodeSchema,
+    roomDisplayName: RoomDisplayNameSchema,
     session: Type.Union([RoomSessionSummarySchema, Type.Null()]),
   },
   { $id: 'RoomStateEvent', additionalProperties: false },

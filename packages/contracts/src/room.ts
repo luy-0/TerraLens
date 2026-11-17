@@ -5,6 +5,7 @@ import {
   JoinCodeSchema,
   MAX_ANSWER_DURATION_SECONDS,
   MIN_ANSWER_DURATION_SECONDS,
+  RoomDisplayNameSchema,
   RoomSettingsSchema,
 } from './common.js';
 
@@ -21,6 +22,7 @@ export const ActiveSessionSummarySchema = Type.Object(
 export const PublicRoomInfoSchema = Type.Object(
   {
     joinCode: JoinCodeSchema,
+    displayName: RoomDisplayNameSchema,
     createdAt: IsoDateTimeSchema,
     activeSession: Type.Union([ActiveSessionSummarySchema, Type.Null()], {
       description: '当前未结束赛次；没有时为 null。',
@@ -32,6 +34,7 @@ export const PublicRoomInfoSchema = Type.Object(
 export const RoomAdminViewSchema = Type.Object(
   {
     joinCode: JoinCodeSchema,
+    displayName: RoomDisplayNameSchema,
     settings: RoomSettingsSchema,
     questionIds: Type.Array(Type.String({ minLength: 1 }), {
       description: '有序选题列表，位置即出题顺序。',
@@ -74,12 +77,13 @@ export const UpdateRoomSettingsRequestSchema = Type.Object(
           '是否允许玩家在答题地图中联网搜索精确地点定位视角；开启时同时开启城市搜索。只移动视野，不选择或提交坐标。',
       }),
     ),
+    displayName: Type.Optional(RoomDisplayNameSchema),
   },
   {
     $id: 'UpdateRoomSettingsRequest',
     additionalProperties: false,
     description:
-      '房间设置包含作答时长、城市搜索与精确搜索开关；题数由有序选题列表派生。至少应提供一个字段，未提供字段保持原值。enablePreciseSearch=true 会同时开启 enableCitySearch；关闭 enableCitySearch 且未显式提供 enablePreciseSearch=true 时精确搜索一并关闭。',
+      '房间设置包含作答时长、搜索开关与可选展示名称；题数由有序选题列表派生。至少应提供一个字段，未提供字段保持原值。enablePreciseSearch=true 会同时开启 enableCitySearch；关闭 enableCitySearch 且未显式提供 enablePreciseSearch=true 时精确搜索一并关闭。',
   },
 );
 
@@ -110,7 +114,7 @@ export const CreateRoomRequestSchema = Type.Object(
     $id: 'CreateRoomRequest',
     additionalProperties: false,
     description:
-      '可选覆盖默认设置；默认每题 60 秒、城市搜索与精确搜索关闭。题数由房主保存的有序选题列表派生，新房间初始为 0 题。',
+      '可选覆盖默认设置；默认每题 60 秒、搜索关闭、无展示名称。题数由房主保存的有序选题列表派生，新房间初始为 0 题。',
   },
 );
 

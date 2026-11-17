@@ -41,6 +41,8 @@ export const rooms = sqliteTable(
   {
     id: text('id').primaryKey(),
     joinCode: text('join_code').notNull().unique(),
+    /** 房间展示名称；空字符串表示未设置。独立于 settings JSON。 */
+    displayName: text('display_name').notNull().default(''),
     /**
      * 房间管理 Key 原值。产品决定不做强保密：主持人在管理页可再次查看与复制，
      * 因此按原值保存（唯一）。旧库只有摘要的房间此列为 null，验证成功后补录。

@@ -109,16 +109,16 @@ export class SessionService {
   /**
    * 等待阶段的房间设置 / 选题调整同步到当前等待赛次。进行中的赛次不会调用。
    */
-  syncWaitingSession(room: RoomRow): void {
+  syncWaitingSession(room: RoomRow): boolean {
     const active = this.roomService.getActiveSession(room.id);
-    if (!active || active.phase !== 'waiting') return;
+    if (!active || active.phase !== 'waiting') return false;
     const roomSettings = normalizeRoomSettings(room.settingsJson);
     const sameSettings =
       JSON.stringify(normalizeRoomSettings(active.settingsJson)) ===
       JSON.stringify(roomSettings);
     const sameOrder =
       active.questionIdsJson.join('\u0000') === room.questionIdsJson.join('\u0000');
-    if (sameSettings && sameOrder) return;
+    if (sameSettings && sameOrder) return false;
     this.db
       .update(gameSessions)
       .set({
@@ -130,6 +130,7 @@ export class SessionService {
       .where(eq(gameSessions.id, active.id))
       .run();
     this.publishRoomState(room);
+    return true;
   }
 
   // -------------------------------------------------------------------- join
@@ -648,8 +649,14 @@ export class SessionService {
     return {
       type: 'room-state',
       roomCode: room.joinCode,
+      roomDisplayName: room.displayName,
       session: session ? this.buildRoomSessionSummary(session) : null,
     };
+  }
+
+  /** 房间级属性（如展示名称）变更时主动推送最新安全摘要。 */
+  publishRoomStateFor(room: RoomRow): void {
+    this.publishRoomState(room);
   }
 
   // ------------------------------------------------------------- host removal
@@ -841,6 +848,7 @@ export class SessionService {
     return {
       id: session.id,
       roomCode: room.joinCode,
+      roomDisplayName: room.displayName,
       sequence: session.sequence,
       phase: session.phase,
       phaseVersion: session.phaseVersion,
@@ -1278,6 +1286,7 @@ export class SessionService {
     this.hub.publishRoomState(room.id, {
       type: 'room-state',
       roomCode: room.joinCode,
+      roomDisplayName: room.displayName,
       session: session ? this.buildRoomSessionSummary(session) : null,
     });
   }

@@ -3,6 +3,7 @@ import {
   DEFAULT_ANSWER_DURATION_SECONDS,
   DEFAULT_ROOM_SETTINGS,
   MAX_ANSWER_DURATION_SECONDS,
+  MAX_ROOM_DISPLAY_NAME_LENGTH,
   MIN_ANSWER_DURATION_SECONDS,
   type PublicRoomInfo,
   type RoomAdminView,
@@ -122,6 +123,7 @@ export class RoomService {
     const active = this.getActiveSession(room.id);
     return {
       joinCode: room.joinCode,
+      displayName: room.displayName,
       createdAt: toIsoRequired(room.createdAt),
       activeSession: active
         ? {
@@ -149,6 +151,7 @@ export class RoomService {
     ).length;
     return {
       joinCode: room.joinCode,
+      displayName: room.displayName,
       settings: normalizeRoomSettings(room.settingsJson),
       questionIds: room.questionIdsJson,
       questionCount: room.questionIdsJson.length,
@@ -215,11 +218,7 @@ export class RoomService {
     base: RoomSettings,
     patch: UpdateRoomSettingsRequest,
   ): RoomSettings {
-    if (
-      patch.answerDurationSeconds === undefined &&
-      patch.enableCitySearch === undefined &&
-      patch.enablePreciseSearch === undefined
-    ) {
+    if (!hasSettingsFields(patch)) {
       throw badRequest('至少需要提供一项房间设置字段。');
     }
     const normalized = normalizeRoomSettings(base);
@@ -252,13 +251,10 @@ export class RoomService {
     room: RoomRow;
     managementKey: string;
   } {
-    const hasPatch =
-      patch.answerDurationSeconds !== undefined ||
-      patch.enableCitySearch !== undefined ||
-      patch.enablePreciseSearch !== undefined;
-    const settings = hasPatch
+    const settings = hasSettingsFields(patch)
       ? this.mergeSettings(DEFAULT_ROOM_SETTINGS, patch)
       : { ...DEFAULT_ROOM_SETTINGS };
+    const displayName = normalizeRoomDisplayName(patch.displayName ?? '');
     const managementKey = newManagementKey();
     const now = this.clock.now();
     const room = this.db.transaction((tx) => {
@@ -268,6 +264,7 @@ export class RoomService {
         .values({
           id,
           joinCode,
+          displayName,
           managementKey,
           managementKeyHash: '',
           settingsJson: settings,
@@ -288,10 +285,24 @@ export class RoomService {
     patch: UpdateRoomSettingsRequest,
   ): RoomRow {
     this.assertRoomEditable(room.id);
-    const settings = this.mergeSettings(normalizeRoomSettings(room.settingsJson), patch);
+    const settingsPatch = hasSettingsFields(patch);
+    if (!settingsPatch && patch.displayName === undefined) {
+      throw badRequest('至少需要提供一项房间设置字段或展示名称。');
+    }
+    const settings = settingsPatch
+      ? this.mergeSettings(normalizeRoomSettings(room.settingsJson), patch)
+      : null;
+    const displayName =
+      patch.displayName === undefined
+        ? room.displayName
+        : normalizeRoomDisplayName(patch.displayName);
     return this.db.transaction((tx) => {
       tx.update(rooms)
-        .set({ settingsJson: settings, updatedAt: this.clock.now() })
+        .set({
+          displayName,
+          ...(settings ? { settingsJson: settings } : {}),
+          updatedAt: this.clock.now(),
+        })
         .where(eq(rooms.id, room.id))
         .run();
       const updated = tx.select().from(rooms).where(eq(rooms.id, room.id)).get();
@@ -349,6 +360,7 @@ export class RoomService {
         .values({
           id: roomId,
           joinCode,
+          displayName: source.displayName,
           managementKey,
           managementKeyHash: '',
           settingsJson: normalizeRoomSettings(source.settingsJson),
@@ -429,6 +441,28 @@ export function normalizeRoomSettings(raw: unknown): RoomSettings {
       source.enableCitySearch === true || enablePreciseSearch,
     enablePreciseSearch,
   };
+}
+
+function hasSettingsFields(patch: UpdateRoomSettingsRequest): boolean {
+  return (
+    patch.answerDurationSeconds !== undefined ||
+    patch.enableCitySearch !== undefined ||
+    patch.enablePreciseSearch !== undefined
+  );
+}
+
+/** 展示名称按 Unicode 码点计数，首尾空白由服务端统一去除。 */
+export function normalizeRoomDisplayName(raw: unknown): string {
+  if (typeof raw !== 'string') {
+    throw badRequest('房间展示名称必须是字符串。');
+  }
+  const trimmed = raw.trim();
+  if (Array.from(trimmed).length > MAX_ROOM_DISPLAY_NAME_LENGTH) {
+    throw badRequest(
+      `房间展示名称最多 ${MAX_ROOM_DISPLAY_NAME_LENGTH} 个字符。`,
+    );
+  }
+  return trimmed;
 }
 
 export function validateSettings(settings: RoomSettings): void {

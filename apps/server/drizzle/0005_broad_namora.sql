@@ -1,0 +1,1 @@
+ALTER TABLE `rooms` ADD `display_name` text DEFAULT '' NOT NULL;

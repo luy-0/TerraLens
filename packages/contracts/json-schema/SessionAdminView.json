@@ -6,6 +6,7 @@
   "required": [
     "id",
     "roomCode",
+    "roomDisplayName",
     "sequence",
     "phase",
     "phaseVersion",
@@ -42,6 +43,11 @@
       "examples": [
         "042731"
       ],
+      "type": "string"
+    },
+    "roomDisplayName": {
+      "$id": "RoomDisplayName",
+      "description": "房间展示名称；最多 60 个 Unicode 码点，首尾空白由服务端去除；空字符串表示未设置。",
       "type": "string"
     },
     "sequence": {

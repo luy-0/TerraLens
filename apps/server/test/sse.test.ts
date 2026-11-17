@@ -114,8 +114,22 @@ describe('SSE room-state notifications', () => {
       expect(initial.event).toBe('room-state');
       const initialData = initial.data as RoomStateEvent;
       expect(initialData.roomCode).toBe(fixture.joinCode);
+      expect(initialData.roomDisplayName).toBe('');
       expect(initialData.session?.phase).toBe('waiting');
       expect(initialData.session?.playerCount).toBe(0);
+
+      const renamed = await fixture.host.request(
+        'PATCH',
+        `/api/rooms/${fixture.joinCode}/settings`,
+        { json: { displayName: '  SSE 房间  ' } },
+      );
+      expect(renamed.status).toBe(200);
+      const renameEvent = await sse.next();
+      expect(renameEvent.event).toBe('room-state');
+      const renameData = renameEvent.data as RoomStateEvent;
+      expect(renameData.roomCode).toBe(fixture.joinCode);
+      expect(renameData.roomDisplayName).toBe('SSE 房间');
+      expect(renameData.session?.phase).toBe('waiting');
 
       await joinGame(player.client, fixture.joinCode);
       const joined = await sse.next();
@@ -151,6 +165,7 @@ describe('SSE room-state notifications', () => {
 
       for (const payload of [
         initial.data,
+        renameEvent.data,
         joined.data,
         startEvent.data,
         submitEvent.data,

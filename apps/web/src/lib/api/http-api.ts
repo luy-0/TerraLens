@@ -113,9 +113,11 @@ function toUiPlayers(players: ContractPlayerSummary[]): PlayerSummary[] {
 function toUiSettings(
   settings: ContractRoomSettings,
   questionIds: string[],
+  displayName: string,
 ): RoomSettings {
   return {
     answerSeconds: settings.answerDurationSeconds,
+    displayName,
     enableCitySearch: settings.enableCitySearch,
     enablePreciseSearch: settings.enablePreciseSearch,
     questionIds: [...questionIds],
@@ -308,7 +310,7 @@ function roomFromAdmin(
 ): Room {
   return {
     code: room.joinCode,
-    settings: toUiSettings(room.settings, room.questionIds),
+    settings: toUiSettings(room.settings, room.questionIds, room.displayName),
     questions,
     activeSession: session ? toUiSession(session) : null,
     createdAt: room.createdAt,
@@ -471,6 +473,7 @@ function toUiPlayerLive(
       : null;
   return {
     roomCode: session.roomCode,
+    displayName: session.roomDisplayName,
     session: toUiSession(session),
     players: toUiPlayers(session.players),
     version: session.phaseVersion,
@@ -554,12 +557,17 @@ export const httpApi: TerraLensApi = {
       answerDurationSeconds: settings.answerSeconds,
       enableCitySearch: settings.enableCitySearch,
       enablePreciseSearch: settings.enablePreciseSearch,
+      displayName: settings.displayName,
     };
     const response = await request<RoomAdminView>(paths.roomSettings(code), {
       method: "PATCH",
       json: body,
     });
-    return toUiSettings(response.settings, response.questionIds);
+    return toUiSettings(
+      response.settings,
+      response.questionIds,
+      response.displayName,
+    );
   },
 
   async reorderQuestions(code, questionIds) {
@@ -668,6 +676,7 @@ export const httpApi: TerraLensApi = {
     const response = await request<PublicRoomInfo>(paths.room(code));
     return {
       joinCode: response.joinCode,
+      displayName: response.displayName,
       createdAt: response.createdAt,
       activeSession: response.activeSession
         ? {
@@ -759,6 +768,7 @@ export const httpApi: TerraLensApi = {
       session.phase === "finished" ? await fetchHistory(code) : EMPTY_HISTORY;
     return {
       roomCode: session.roomCode,
+      displayName: session.roomDisplayName,
       session: toUiSession(session),
       players: toUiPlayers(session.players),
       version: session.phaseVersion,

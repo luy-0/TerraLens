@@ -31,6 +31,7 @@ export {
   MAX_IMAGE_BYTES,
   MAX_IMAGE_EDGE,
   MAX_IMAGE_PIXELS,
+  MAX_ROOM_DISPLAY_NAME_LENGTH,
   MIN_ANSWER_DURATION_SECONDS,
   SCORING_VERSION,
 } from "@terralens/contracts";
@@ -69,6 +70,8 @@ export interface Question {
 
 export interface RoomSettings {
   answerSeconds: number;
+  /** 房间展示名称；空字符串表示未设置，服务端单独存储，不写入 settings JSON。 */
+  displayName: string;
   /** 是否允许玩家答题时使用城市搜索移动视野；不改变选点 / 提交。 */
   enableCitySearch: boolean;
   /** 是否允许联网精确搜索（必定包含城市搜索）；不改变选点 / 提交。 */
@@ -114,6 +117,7 @@ export interface Room {
 
 export interface RoomPublicInfo {
   joinCode: string;
+  displayName: string;
   createdAt: string;
   activeSession: {
     id: string;
@@ -235,6 +239,8 @@ export interface HistoryDetail {
 
 export interface RoomLiveBase {
   roomCode: string;
+  /** 房间展示名称；空字符串时界面回退展示房间号。 */
+  displayName: string;
   session: SessionInfo;
   players: PlayerSummary[];
   version: number;
