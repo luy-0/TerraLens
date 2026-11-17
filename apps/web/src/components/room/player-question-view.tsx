@@ -19,14 +19,6 @@ import { PrepPanel } from "@/components/room/prep-panel";
 import { LocationPicker } from "@/components/map/location-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { useCountdown } from "@/hooks/use-countdown";
 import { usePreloadImage } from "@/hooks/use-preload-image";
@@ -65,7 +57,6 @@ export function PlayerQuestionView({
   const [selected, setSelected] = useState<Coordinates | null>(
     view.myAnswer?.coordinates ?? null,
   );
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,7 +73,6 @@ export function PlayerQuestionView({
 
   useEffect(() => {
     setSelected(view.myAnswer?.coordinates ?? null);
-    setConfirmOpen(false);
     setError(null);
     // Reset only when the question changes, so an incoming sync does not
     // overwrite an unsaved point while the player is adjusting it.
@@ -108,15 +98,8 @@ export function PlayerQuestionView({
     Boolean(selected) && canPick && !submitting && !(submitted && unchanged);
   const disconnected = connection === "offline" || connection === "reconnecting";
 
-  const openConfirm = () => {
-    if (!canSubmit) return;
-    setError(null);
-    setConfirmOpen(true);
-  };
-
   const submit = async () => {
-    if (!selected) return;
-    const updating = Boolean(view.myAnswer);
+    if (!canSubmit || !selected) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -128,10 +111,9 @@ export function PlayerQuestionView({
       // Use the write response as the authoritative view; do not issue a GET
       // that could race with older in-flight reads.
       applyServerView(updated);
-      setConfirmOpen(false);
       setError(null);
       toast({
-        title: updating ? "答案已更新" : "答案已提交",
+        title: "提交成功",
         description: "本题结束前可以继续修改。",
         variant: "success",
       });
@@ -152,7 +134,7 @@ export function PlayerQuestionView({
           ? "已提交"
           : submitted
             ? "更新答案"
-            : "确认提交";
+            : "提交答案";
 
   return (
     <div className="mx-auto w-full max-w-5xl px-3 pt-3 pb-32 sm:px-6 sm:pt-5">
@@ -324,13 +306,18 @@ export function PlayerQuestionView({
                   ? "本题已结束，答案不可再修改。"
                   : submitted
                     ? "以最后一次成功提交为准。"
-                    : "点击地图选点，确认后提交。"}
+                    : "点击地图选点，再点击“提交答案”。"}
             </p>
+            {error && (
+              <p role="alert" className="text-destructive mt-1 text-xs">
+                {error}
+              </p>
+            )}
           </div>
           <Button
             size="lg"
             className="w-full sm:w-auto"
-            onClick={openConfirm}
+            onClick={() => void submit()}
             disabled={!canSubmit}
           >
             {preparing ? (
@@ -352,40 +339,6 @@ export function PlayerQuestionView({
         </div>
       </div>
 
-      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>
-              {submitted ? "更新答案位置？" : "确认提交这个位置？"}
-            </DialogTitle>
-            <DialogDescription>
-              本题结束前可以继续修改，以最后一次成功提交为准。
-            </DialogDescription>
-          </DialogHeader>
-          {selected && (
-            <div className="bg-muted/50 rounded-lg border px-3 py-3 text-center">
-              <p className="text-muted-foreground text-xs">提交坐标</p>
-              <p className="mt-1 font-mono text-sm font-semibold">
-                {formatCoordinates(selected.lon, selected.lat)}
-              </p>
-            </div>
-          )}
-          {error && <p className="text-destructive text-xs">{error}</p>}
-          <DialogFooter>
-            <Button
-              variant="ghost"
-              onClick={() => setConfirmOpen(false)}
-              disabled={submitting}
-            >
-              继续调整
-            </Button>
-            <Button onClick={() => void submit()} disabled={submitting}>
-              {submitting && <Loader2 className="animate-spin" />}
-              确认{view.myAnswer ? "更新" : "提交"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

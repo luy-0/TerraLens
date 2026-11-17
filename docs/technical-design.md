@@ -72,7 +72,7 @@ docs/
 - 开始 / 下一题后统一揭题：`questionStartedAt = now + 5s`，`deadlineAt = questionStartedAt + 时长`；准备期不计入作答时长。
 - 客户端用 HTTP 往返中点估计（`serverNow + rtt/2`）校准服务端时钟，并用单调时间推进，避免本地时钟偏差 / 跳变造成揭题不同步。高 RTT 样本保留（冷启动唯一信息），客户端用轻量 `/api/health` 主动低 RTT 重采样；不确定度只作诊断，**不用于提前揭题**。`useServerEstimate` 在渲染期读取估计值，保证激活首帧即校准，不出现“先错误揭题再纠正”。
 - 全部链路都很慢时中点估计有 rtt/2 量级误差（网络不对称无法用单次往返消除），不承诺绝对同步；揭题前提交 / 手动结束由服务端 409 `question_not_started` 兜底。
-- 玩家选点确认提交，截止前允许修改，以最后一次成功提交为准；刷新后 `SessionPlayerView.me.submission` 返回本人当前题最后提交。
+- 玩家选点后点击按钮直接提交，无二次确认弹窗；服务端确认成功后显示「提交成功」Toast，失败时在提交栏显示错误。截止前允许修改，以最后一次成功提交为准；刷新后 `SessionPlayerView.me.submission` 返回本人当前题最后提交。
 - 搜索面板分两种模式，共用同一组件与入口：
   - **城市模式**（`enableCitySearch`）：静态清单 `apps/web/src/data/city-search-places.json`（字段 `id`、`code`、`name`、`province`、`provinceCode`、`kind`、`lon`、`lat`、`aliases`）在构建期打包，按城市名 / 省份 / 别名匹配并排序，不请求外部搜索 API。清单覆盖 297 条（293 个地级市 + 4 个直辖市），不含自治州 / 地区 / 盟 / 港澳台。
   - **精确模式**（`enablePreciseSearch`，必定同时开启城市搜索）：保留本地城市候选，并由浏览器直接 `fetch https://photon.komoot.io/api/?q=…&limit=8&lang=default`；不新增服务器代理 / 端点 / 依赖，不部署 Photon。结果映射为 `{ id, name, detail, lon, lat }`，只接受合法 WGS84 `lon` / `lat`，按坐标去重后与本地城市合并展示（远端候选带名称与简短行政区 / 街道地址）。输入防抖约 400ms，单次请求用 `AbortController` 取消并设 6 秒超时；换词、关闭面板、切题（`resetKey`）或关闭精确开关都会取消旧请求，迟到结果按请求代次丢弃；失败 / 超时保留本地城市候选并提示，关闭精确开关时不发任何 Photon 请求。
