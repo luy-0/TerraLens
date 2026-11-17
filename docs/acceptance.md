@@ -574,16 +574,16 @@
 ## 22. 2026-11-17 准备页题目「测试」（仅本地计算）
 
 - 口径：独立追加，不回写第 1–21 节历史结论；其他窗口的地图 / 图片预览 / 全屏 / 房间名称与共享文档改动原样保留。
-- 状态：**部分通过（最终收尾）**。前端全量单测 **21 files / 132 tests**、`typecheck`、`build` 与 `git diff --check` 最终重跑全部通过，后端评分回归 7 项通过；**未运行**浏览器 E2E（`tests/e2e` 按冻结指令未改未跑），**未做**实体手机滚动 / 地图全屏 / 投屏视觉验收；提交与部署见 `docs/deployment-2026-11-17-question-test.md`；未操作 MapTiler。
+- 状态：**部分通过（最终收尾 + 2026-11-17 本轮追加调整）**。管理界面试玩改为**始终显示正确答案**（详见 22.5）；本轮 `pnpm test:web` **21 files / 133 tests passed**、`pnpm typecheck`、`pnpm build`、`git diff --check` 重跑全部通过；初版前端全量单测 132 项与后端评分回归 7 项见 22.2。**未运行**浏览器 E2E（`tests/e2e` 按冻结指令未改未跑），**未做**实体手机滚动 / 地图全屏 / 投屏视觉验收；未提交、未部署；未操作 MapTiler。
 - ADR：`docs/adr/2026-11-17-question-test-dialog.md`。
-- 最终日志（唯一有效证据，每命令独立原始日志 + 真实 exit，均在 `/tmp`，不入库）：`terralens-question-test-final-build.log`、`terralens-question-test-final-typecheck.log`、`terralens-question-test-final-test-web.log`、`terralens-question-test-final-diff-check.log`。
+- 初版最终日志（每命令独立原始日志 + 真实 exit，均在 `/tmp`，不入库）：`terralens-question-test-final-build.log`、`terralens-question-test-final-typecheck.log`、`terralens-question-test-final-test-web.log`、`terralens-question-test-final-diff-check.log`；**本轮追加调整的最新日志见 22.5**，本节其余“提交前隐藏答案”的描述以 22.5 为准。
 - 历史目录 `<LOCAL_TEMP_PATH>` 含中途开发期的失败 / 中间态日志，**不得**引用为本轮最新通过证据；其结论已被本节最终日志取代。
 
 ### 22.1 实现范围（已落盘）
 
 - 新增 `apps/web/src/lib/scoring.ts`：`apps/server/src/lib/geo.ts` 的前端镜像（Haversine 6371.0088 km、`round(100 × e^(−10 × d_m / 5,650,000))`、clamp 0–100），`evaluateGuess` 返回 `distanceKm` / `distanceMeters` / `score`，`formatScoreFormula` 生成代入本次数值的公式文本；注释与测试显式处理「前端 lon / 服务端 lng」。
 - 新增 `apps/web/src/lib/question-test.ts`：`questionTestBlocker(question)` 纯函数，有图片 + 合法答案即可测试（**不要求 ready**），否则返回禁用原因。
-- 新增 `apps/web/src/components/room/question-test-dialog.tsx`：复用 Radix Dialog、`ImagePanel`、`LocationPicker`（含全屏与城市 / 精确搜索）；提交前不显示答案名称 / 简介 / 备注 / 坐标、不传 `focus`、无标记；提交后显示距离、得分、代入公式、正确答案（名称 + `LocationIntro` 简介 + 坐标）与绿色正确答案 / 高亮测试选点两个标记并 `fitMarkers`；「重新测试」清空重来；`open` / `question.id` 变化重置；搜索开关取房间设置；无倒计时。
+- 新增 `apps/web/src/components/room/question-test-dialog.tsx`：复用 Radix Dialog、`ImagePanel`、`LocationPicker`（含全屏与城市 / 精确搜索）；**选点阶段即显示正确答案名称 / 坐标 / 绿色 `correct` 标记**，`description` 简介在提交后补充、内部备注始终不显示；首次 `focus` 正确答案，选点 / 拖动不自动 `fit`，提交后 `fitMarkers` 框住两点；试答点 id 为 `selection`（可拖动）；提交后显示距离、得分与代入公式；「重新测试」清空试答与结果但保留正确答案；`open` / `question.id` 变化重置；搜索开关取房间设置；无倒计时。
 - 收尾修复（本轮已落盘并被测试锁定）：
   - **重新测试 / 关闭重开 / 换题会重建地图**：`LocationPicker` 以 `key`（含 `attempt`）强制卸载重建，新挂载地图回到 `INITIAL_VIEW` 中国初始视野，不停留在答案或上次选点附近；重建后地图重新接入选点。
   - **结果锁定地图**：提交后注销地图 `click` 监听并隐藏搜索入口（放大镜「搜索地点」不再出现），结果态无法改点或改视野；「重新测试」后恢复可点、搜索入口按房间开关回归。
@@ -605,7 +605,7 @@
 ### 22.3 新增测试断言（真实结果，不是计划）
 
 - `apps/web/src/lib/scoring.test.ts`（8 项）：直接 import 服务端 `apps/server/src/lib/geo.ts`，对 11 个中国坐标的 121 组坐标对断言 `haversineKm` **完全相等**、`evaluateAnswer` 与 `evaluateGuess` 的距离 / 分数 **完全相等**；距离表 0/0.1/1/5/10/25/50/100/200/400/565/1000/1500/2000/2500/3000/4000/10000 km 与 0–100 整数分；lon/lat 写反会被距离断言测出；非法坐标与负距离两边同样拒绝；公式文本精确等于 `round(100 × e^(−10 × 1,234,560 ÷ 5,650,000)) = 11 分`，小数米数最多两位。
-- `apps/web/src/components/room/question-test-dialog.test.tsx`（**11 项**）：提交前只有图片 + 地图，答案名称「西湖断桥」、简介 Markdown 文本「白堤」、内部备注、答案坐标与「正确答案」标记均不存在，未选点时提交按钮禁用；缺图时弹窗内给出原因；地图点击（真实 `map.on("click")` 处理器）后提交，得分文本等于 `formatScore(evaluateGuess(...).score)`、距离等于 `formatDistance(...)`、公式 `textContent` 等于 `formatScoreFormula(...)`（含本次分数与 `5,650,000`），并出现「正确答案」「测试选点」两个标题标记且调用 `fitBounds`；满分附近与远距离使用同一公式且 `score < 50`；**提交后锁定地图：点击监听注销、搜索入口消失，「重新测试」后恢复可点与搜索入口**；**「重新测试」清空结果与选点并重建地图回到初始中国视野（新挂载 `INITIAL_VIEW`）且重新接入选点**；**关闭→重新打开清空结果并重建地图回到初始视野**；换题后结果清空、图片 `src` 指向新题；内容区边距归零且可滚动、头部与操作栏吸附；房间关闭城市搜索时无搜索入口，开启后入口出现，开启精确搜索时面板出现 Photon 联网提示。
+- `apps/web/src/components/room/question-test-dialog.test.tsx`（**12 项**）：**选点前即显示正确答案名称 / 坐标 / 标记，简介与内部备注不提前出现，首次 `flyTo` 答案，未选点时提交禁用**；**选点后正确答案与 `selection` 试答点同时存在，试答点 `draggable=true`，真实 `onDragEnd` 拖动更新坐标并用于提交评分，选点 / 拖动全程不调用 `fitBounds`**；缺图时弹窗内给出原因；地图点击（真实 `map.on("click")` 处理器）后提交，得分文本等于 `formatScore(evaluateGuess(...).score)`、距离等于 `formatDistance(...)`、公式 `textContent` 等于 `formatScoreFormula(...)`（含本次分数与 `5,650,000`），并出现「正确答案」「测试选点」两个标题标记且调用 `fitBounds`；满分附近与远距离使用同一公式且 `score < 50`；**提交后锁定地图：点击监听注销、搜索入口消失，「重新测试」后恢复可点与搜索入口**；**「重新测试」/ 关闭重开清空试答与结果、保留正确答案、重建地图重新聚焦答案且重新接入选点**；换题后结果清空、新题答案立即展示、图片 `src` 指向新题；内容区边距归零且可滚动、头部与操作栏吸附；房间关闭城市搜索时无搜索入口，开启后入口出现，开启精确搜索时面板出现 Photon 联网提示。
 - `apps/web/src/lib/question-test.test.ts`（5 项）与 `apps/web/src/components/room/question-list.test.tsx`（3 项）：`draft` 与 `ready` 都可测试；缺图 / 缺答案 / `NaN` / 越界答案的禁用原因；按钮文本为「测试」并回传题目对象；本场锁定时「测试」仍可用，而「删除」禁用。
 - 后端 `apps/server/test/scoring.test.ts` 未修改，7 项全部通过，证明前端镜像的对照基准仍是当前服务端实现。
 
@@ -615,3 +615,19 @@
 - **未做实体手机 / 投屏验收**：手机软键盘、横屏、矮屏下的 sticky 操作栏、地图全屏在弹窗内的表现属现场复核。
 - 测试结果只存在于内存，关闭即丢；不写库、不进入历史 / 验收证据，符合本次范围。
 - 未启动 / 重启 MapTiler、未改动 `pre-test-mapcn`；第 1–21 节结论保持原样。
+
+### 22.5 2026-11-17 本轮追加调整：试玩始终显示正确答案（取代 22.1–22.3 中关于“提交前隐藏答案”的旧口径）
+
+- 需求：管理界面试玩时选点阶段就要看到正确答案；正式玩家界面与后端不变。
+- 实现：`question-test-dialog.tsx` 在选点阶段渲染正确答案卡片（名称 + 坐标，简介仍提交后）与绿色 `correct` 标记；试答点 id 由 `guess` 改为 `selection`，使 `LocationPicker` 保留拖动；`focus=answer` 仅首次聚焦，选点 / 拖动不自动 `fit`，提交后 `fitMarkers` 框两点；重试 / 关闭重开 / 换题只清试答与结果，不再隐藏正确答案；结果锁定、隐藏搜索、搜索开关透传规则不变。未改正式玩家答题界面、后端、契约与 `tests/e2e`。
+- 本轮真实命令（每命令独立原始日志 + 真实 exit，均在 `/tmp`，不入库）：`terralens-question-test-answer-test-web.log`、`terralens-question-test-answer-typecheck.log`、`terralens-question-test-answer-build.log`、`terralens-question-test-answer-diff-check.log`。
+
+| 命令 | 日志 / exit | 真实 exit | 结果 |
+| --- | --- | --- | --- |
+| `pnpm test:web` | `terralens-question-test-answer-test-web.log` | 0 | **21 files / 133 tests passed**（dialog 12 项） |
+| `pnpm typecheck` | `terralens-question-test-answer-typecheck.log` | 0 | contracts + web + server（含测试 tsconfig）全通过 |
+| `pnpm build` | `terralens-question-test-answer-build.log` | 0 | contracts → web → server；`index-CJmyEnqa.js` 874.27 kB、`maplibre-gl-BJqcOGhp.js` 1,105.11 kB、`index-CynPafCq.css` 137.45 kB |
+| `git diff --check` | `terralens-question-test-answer-diff-check.log` | 0 | 无空白错误 |
+
+- 本轮断言：选点前「西湖断桥」与答案坐标可见、`正确答案` 标记存在且不可拖动、`flyTo` 中心为答案、简介「白堤」与结果区仍不出现；点击地图后正确答案与「测试选点」并存，试答点 `draggable=true`，真实 `onDragEnd` 拖动后坐标与标记位置更新、提交公式等于拖动后 `evaluateGuess`、全程 `fitBounds` 未被调用；提交后仍调用 `fitBounds`；重新测试 / 关闭重开 / 换题保留正确答案并清空试答与结果。
+- 未覆盖：浏览器 E2E（`tests/e2e` 冻结）、实体手机拖动 / 投屏对照、部署与本轮提交（用户未要求）；未改业务数据、未重启服务或 MapTiler。

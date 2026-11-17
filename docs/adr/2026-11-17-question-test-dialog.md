@@ -1,6 +1,6 @@
 # ADR 2026-11-17：准备页题目「测试」（仅本地演练，不写库）
 
-- **状态：已接受并实现（前端单测、评分对照、`typecheck`、`build` 实际通过；未运行浏览器 E2E，未做实体手机验收，未部署）。**
+- **状态：已接受并实现（2026-11-17 调整：管理界面试玩始终显示正确答案；前端单测、评分对照、`typecheck`、`build` 实际通过；未运行浏览器 E2E，未做实体手机验收，未部署）。**
 - **日期：2026-11-17。**
 - **范围：`apps/web/src/components/room/question-test-dialog.tsx`（新增）、`apps/web/src/lib/scoring.ts`（新增）、`apps/web/src/lib/question-test.ts`（新增）、`apps/web/src/components/room/question-list.tsx`、`apps/web/src/routes/manage-page.tsx`，以及对应测试。**
 - **不改动**：`packages/contracts`、`apps/server`、`docs/api.md`、数据库 / 迁移、SSE、`tests/e2e`（冻结未改未跑）、mapcn 组件文件（`components/ui/map.tsx` 保持安装版本，不重复安装、不覆盖）。
@@ -15,7 +15,7 @@ PM 已明确需求：
 - 点击弹窗，看图、地图选点、提交；
 - 立即显示距正确答案的距离、得分，以及**带本次数值代入**的评分公式；
 - 可以重新测试；
-- 不泄露答案名称 / 简介，也不提前把地图聚焦到答案；
+- 试玩对照：**始终显示正确答案名称、坐标与标记**（简介仍在提交后展示），首次聚焦正确答案；不泄露内部备注 / 标签；
 - 提交后展示正确答案与双方（正确答案 + 本次测试选点）地图标记；
 - 只要图片与合法答案就能测，**不要求 ready**；不满足时按钮禁用并给出原因；
 - 移动端可滚动；关闭重开、换题都重置；搜索跟随房间开关；无倒计时；
@@ -39,18 +39,19 @@ PM 已明确需求：
 - `scoring.test.ts` 直接 `import` 服务端 `geo.ts`，对 121 组坐标对与距离表逐点断言**距离与分数完全相等**，并固定文档距离表（0/1/5/10/25/50/100/200/400…10000 km）。两份公式一旦漂移，该测试立即失败。
 - 只测试引用服务端源码；生产打包不引用，web 构建体积不受影响。
 
-### 3. 提交前不泄露答案
+### 3. 管理界面试玩始终显示正确答案（对齐最新决定）
 
-- 弹窗只渲染图片与地图，不渲染 `locationName` / `description` / `note` / `tags`（图片 `alt` 固定为「题目图片」，不使用地点名）。
-- 地图不传 `focus`，初始中心仍是 `LocationPicker` 的默认中国视野；标记只在提交后生成，因此不存在“提前把视野移动到答案”。
-- 提交前统计区不存在，答案坐标也不出现。
+- 弹窗打开即渲染正确答案名称、坐标与绿色 `correct` 标记；`description` 简介仍在提交后补充，`note` / `tags` 始终不展示（图片 `alt` 仍固定为「题目图片」）。
+- `LocationPicker` 传 `focus=answer`，首次挂载聚焦正确答案，方便直观对照；但试答选点 / 拖动只更新 `guess`，**不自动 `fit`**，避免视野反复跳动干扰操作；提交后才由 `fitMarkers` 一次性框住两点。
+- 选点阶段标记列表同时包含正确答案与试答点；试答点 id 固定为 `selection`（而非旧 `guess`），因为 `LocationPicker` 只对 id 为 `selection` 的标记开启拖动。
+- 提交前仍不显示得分 / 公式；重新测试、关闭重开、换题都只清空试答与结果，正确答案信息与标记保留。
 
 ### 4. 提交后展示答案与双方标记，并可重新测试
 
 - 提交时调用 `evaluateGuess(answer, guess)`，一次得到 `distanceKm` / `distanceMeters` / `score`；界面显示人类可读距离（复用 `formatDistance`）、整数得分，以及 `formatScoreFormula` 生成的代入文本：
   `round(100 × e^(−10 × 1,234,560 ÷ 5,650,000)) = 11 分`。
-- 提交后显示正确答案名称、简介（复用 `LocationIntro`，同样支持 Markdown）与答案坐标，并生成两个 `LocationPicker` 标记：绿色 `correct`（正确答案）与高亮 `pick`（本次测试选点），`fitMarkers` 自动框住两点。
-- 「重新测试」清空结果与选点并递增 `attempt`（同时作为城市搜索 `resetKey`，取消进行中的 Photon 请求），可反复演练；`LocationPicker` 以含 `attempt` 的 `key` 强制卸载重建，重置后地图回到 `INITIAL_VIEW` 中国初始视野，不停留在答案或上次选点附近。「关闭后再打开」与「换题」同样清空并重建地图，不残留上一题或上一次的状态。
+- 提交后补充 `LocationIntro` 简介；正确答案名称、坐标与绿色 `correct` 标记在选点阶段已可见；提交时试答点为高亮 `pick`（id `selection`），`fitMarkers` 自动框住两点。
+- 「重新测试」清空结果与选点并递增 `attempt`（同时作为城市搜索 `resetKey`，取消进行中的 Photon 请求），可反复演练；`LocationPicker` 以含 `attempt` 的 `key` 强制卸载重建，重置后重新聚焦正确答案，不停留在上次试答点附近。「关闭后再打开」与「换题」同样清空并重建地图，不残留上一题或上一次的选点 / 结果。
 - 提交后进入结果锁定：注销地图 `click` 监听并隐藏搜索入口，结果态下无法改点或改视野；「重新测试」后恢复可点，搜索入口按房间开关回归。
 
 ### 5. 复用既有组件，不引入依赖
@@ -77,6 +78,7 @@ PM 已明确需求：
 - **新增“测试赛次 / 试玩接口”**：需要新契约、新端点、DB 写入与生命周期清理，收益仅是本地算一次分，超出 MVP 范围且带来权限与数据一致性风险。
 - **复用玩家答题页**：玩家视图依赖 `PlayerLiveView`、SSE 与赛次阶段，且刻意不包含答案；复用会把“正式作答”和“本地演练”混在一起。
 - **要求题目 ready 才能测试**：与产品目标相反——房主常在就绪前先评估难度。
+- **继续隐藏正确答案**：管理界面试玩需要直观对照，隐藏答案反而增加试错成本；仅保留内部备注 / 标签不展示。
 - **把公式硬编码进 JSX**：公式文本与数值代入由纯函数生成并单测，避免显示与计算漂移。
 
 ## 后果
@@ -90,7 +92,7 @@ PM 已明确需求：
 实际命令、退出码与逐项断言见 `docs/acceptance.md` 第 22 节。摘要：
 
 - `apps/web/src/lib/scoring.test.ts`（8 项）：与服务端 `geo.ts` 的 121 组坐标对距离 / 分数完全相等；文档距离表；lon/lat 写反会被测出；非法坐标 / 距离同样拒绝；公式文案代入数值。
-- `apps/web/src/components/room/question-test-dialog.test.tsx`（11 项）：提交前不显示答案名称 / 简介 / 备注 / 坐标且无正确答案标记；距离 / 得分 / 公式与 `evaluateGuess` 一致；满分附近与远距离；两个标记 + `fitBounds`；提交后锁定地图（点击监听注销、搜索入口消失）且重新测试后恢复；重新测试 / 关闭重开都清空结果并重建地图回到初始中国视野；换题只显示新题；搜索入口与精确搜索提示跟随房间开关。
+- `apps/web/src/components/room/question-test-dialog.test.tsx`（12 项）：**选点前就显示正确答案名称 / 坐标 / 标记（简介与内部备注仍不提前）且首次 `flyTo` 答案**；**选点后正确答案与 `selection` 试答点同时存在、试答点 `draggable=true`，真实 `onDragEnd` 拖动更新选点与提交评分，且选点 / 拖动全程不调用 `fitBounds`**；提交后距离 / 得分 / 公式与 `evaluateGuess` 一致、两个标记 + `fitBounds`；满分附近与远距离；提交后锁定地图（点击监听注销、搜索入口消失）且重新测试后恢复；重新测试 / 关闭重开都清空试答与结果但保留正确答案并重建地图重新聚焦答案；换题只显示新题；搜索入口与精确搜索提示跟随房间开关。
 - `apps/web/src/lib/question-test.test.ts`（5 项）与 `apps/web/src/components/room/question-list.test.tsx`（3 项）：不要求 ready、缺图 / 缺答案的禁用原因、锁定期间仍可测试。
-- 全量：`pnpm test:web` 21 files / **132 tests**、`pnpm typecheck`、`pnpm build`、`git diff --check` 最终重跑通过（日志见 `docs/acceptance.md` 第 22 节最终日志）；后端评分回归 `test/scoring.test.ts` 7 项通过。
+- 全量：`pnpm test:web` 21 files / **133 tests**、`pnpm typecheck`、`pnpm build`、`git diff --check` 本轮重跑通过（日志见 `docs/acceptance.md` 第 22 节）；后端评分回归 `test/scoring.test.ts` 7 项通过（未重跑）。
 - **未覆盖**：浏览器 E2E（`tests/e2e` 冻结未改未跑）、实体手机滚动与地图全屏、真实投屏视觉；未部署、未提交。

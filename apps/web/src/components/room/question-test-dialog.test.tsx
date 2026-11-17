@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /**
  * 题目测试弹窗的真实行为断言：
- * - 提交前不泄露答案名称 / 简介 / 坐标，也不存在“正确答案”标记；
- * - 地图选点后提交，距离、得分与公式（含本次数值）与评分纯函数一致；
- * - 提交后同时出现正确答案与测试选点两个地图标记；
- * - “重新测试”、关闭重开、换题都会清空结果；
+ * - 选点前就展示正确答案名称 / 坐标与正确答案标记（简介仍在提交后）；
+ * - 选点后同时存在正确答案与可拖动的测试选点，拖动不触发自动 fit；
+ * - 提交后距离、得分与公式（含本次数值）与评分纯函数一致，并 fit 两点；
+ * - “重新测试”、关闭重开、换题都会清空选点与结果，但正确答案始终保留；
  * - 城市搜索入口跟随房间开关，精确搜索标志透传。
  *
  * MapLibre 用最小地图 mock 代替（仓库既有做法）；评分、格式化、弹窗与
@@ -14,15 +14,21 @@ import type { ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockMap, mapState, mapMounts } = vi.hoisted(() => {
+const { mockMap, mapState, mapMounts, markerHandlers } = vi.hoisted(() => {
   const state: {
     clickHandler: ((event: { lngLat: { lng: number; lat: number } }) => void) | null;
   } = { clickHandler: null };
   // 每次 <Map> 挂载都记录初始 center / zoom，用于验证 key 变化会重建地图。
   const mounts: { center: [number, number]; zoom: number }[] = [];
+  // 记录每个标记的拖动处理器，测试用真实 onDragEnd 模拟拖动。
+  const markerHandlers = new Map<
+    string,
+    ((lngLat: { lng: number; lat: number }) => void) | undefined
+  >();
   return {
     mapState: state,
     mapMounts: mounts,
+    markerHandlers,
     mockMap: {
       getCanvas: () => ({ style: { cursor: "" } }),
       on: vi.fn((event: string, handler: typeof state.clickHandler) => {
@@ -63,9 +69,31 @@ vi.mock("@/components/ui/map", async () => {
   return {
     Map,
     MapControls: () => null,
-    MapMarker: ({ children }: { children?: ReactNode }) => (
-      <div>{children}</div>
-    ),
+    MapMarker: ({
+      children,
+      longitude,
+      latitude,
+      draggable,
+      onDragEnd,
+    }: {
+      children?: ReactNode;
+      longitude: number;
+      latitude: number;
+      draggable?: boolean;
+      onDragEnd?: (lngLat: { lng: number; lat: number }) => void;
+    }) => {
+      const position = `${longitude},${latitude}`;
+      markerHandlers.set(position, onDragEnd);
+      return (
+        <div
+          data-testid="map-marker"
+          data-position={position}
+          data-draggable={draggable ? "true" : "false"}
+        >
+          {children}
+        </div>
+      );
+    },
     MarkerContent: ({ children }: { children?: ReactNode }) => (
       <div>{children}</div>
     ),
@@ -74,7 +102,7 @@ vi.mock("@/components/ui/map", async () => {
 });
 
 import type { Question } from "@/lib/api/types";
-import { formatDistance, formatScore } from "@/lib/format";
+import { formatCoordinates, formatDistance, formatScore } from "@/lib/format";
 import { evaluateGuess, formatScoreFormula } from "@/lib/scoring";
 
 import { QuestionTestDialog } from "./question-test-dialog";
@@ -134,12 +162,32 @@ function clickMap(lon: number, lat: number) {
   });
 }
 
+/** 通过 title 找到 LocationPicker 实际渲染的标记容器。 */
+function markerByTitle(title: string) {
+  const marker = screen
+    .getByTitle(title)
+    .closest('[data-testid="map-marker"]') as HTMLElement | null;
+  if (!marker) throw new Error(`找不到标记容器：${title}`);
+  return marker;
+}
+
+/** 调用标记真实的 onDragEnd 处理器，验证拖动会改选点。 */
+function dragMarker(title: string, lon: number, lat: number) {
+  const marker = markerByTitle(title);
+  const handler = markerHandlers.get(marker.dataset.position ?? "");
+  if (!handler) throw new Error(`标记未注册拖动处理器：${title}`);
+  act(() => {
+    handler({ lng: lon, lat });
+  });
+}
+
 const submitButton = () =>
   screen.getByRole("button", { name: /提交测试选点/ }) as HTMLButtonElement;
 
 beforeEach(() => {
   mapState.clickHandler = null;
   mapMounts.length = 0;
+  markerHandlers.clear();
   mockMap.on.mockClear();
   mockMap.off.mockClear();
   mockMap.fitBounds.mockClear();
@@ -150,19 +198,60 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("QuestionTestDialog 提交前不泄露答案", () => {
-  it("只显示图片与地图，不显示答案名称、简介、坐标或正确答案标记", () => {
+describe("QuestionTestDialog 选点前展示正确答案", () => {
+  it("显示正确答案名称、坐标与标记，但简介与结果仍在提交后", () => {
     renderDialog();
 
     expect(screen.getByAltText("题目图片")).toBeTruthy();
-    expect(screen.queryByText("西湖断桥")).toBeNull();
+    // 正确答案从一开始就明确可见，便于试玩对照。
+    expect(screen.getByText("西湖断桥")).toBeTruthy();
+    expect(screen.getByText("30.27410, 120.15510")).toBeTruthy();
+    expect(screen.getByTitle("正确答案")).toBeTruthy();
+    expect(markerByTitle("正确答案").dataset.draggable).toBe("false");
+    // 简介、内部备注、得分公式仍不提前出现。
     expect(screen.queryByText("白堤")).toBeNull();
     expect(screen.queryByText("内部备注不应出现")).toBeNull();
-    // 答案坐标（lon/lat 以 5 位小数展示）不出现。
-    expect(screen.queryByText("30.27410, 120.15510")).toBeNull();
     expect(screen.queryByTestId("question-test-result")).toBeNull();
-    expect(screen.queryByTitle("正确答案")).toBeNull();
+    // 首次地图聚焦正确答案，但未选点时提交按钮禁用。
+    expect(mockMap.flyTo).toHaveBeenCalledWith(
+      expect.objectContaining({ center: [ANSWER.lon, ANSWER.lat] }),
+    );
     expect(submitButton().disabled).toBe(true);
+  });
+
+  it("选点后同时保留正确答案与可拖动试答点，拖动不自动 fit", () => {
+    renderDialog();
+
+    clickMap(GUESS.lon, GUESS.lat);
+
+    expect(screen.getByTitle("正确答案")).toBeTruthy();
+    expect(screen.getByTitle("测试选点")).toBeTruthy();
+    expect(markerByTitle("正确答案").dataset.draggable).toBe("false");
+    // 试答点 id 必须是 selection，LocationPicker 才会开启拖动。
+    expect(markerByTitle("测试选点").dataset.draggable).toBe("true");
+    expect(submitButton().disabled).toBe(false);
+    // 选点阶段不自动 fit，避免拖动 / 点击时视野反复跳动。
+    expect(mockMap.fitBounds).not.toHaveBeenCalled();
+
+    const dragged = { lon: GUESS.lon - 1.25, lat: GUESS.lat + 0.75 };
+    dragMarker("测试选点", dragged.lon, dragged.lat);
+
+    // 拖动会更新选点坐标，两个标记都在，且仍未触发自动 fit。
+    expect(
+      screen.getAllByText(formatCoordinates(dragged.lon, dragged.lat)).length,
+    ).toBeGreaterThan(0);
+    expect(markerByTitle("测试选点").dataset.position).toBe(
+      `${dragged.lon},${dragged.lat}`,
+    );
+    expect(screen.getByTitle("正确答案")).toBeTruthy();
+    expect(mockMap.fitBounds).not.toHaveBeenCalled();
+
+    // 提交的是拖动后的坐标，评分与纯函数一致。
+    fireEvent.click(submitButton());
+    const expected = evaluateGuess(ANSWER, dragged);
+    expect(
+      screen.getByTestId("question-test-formula").textContent,
+    ).toBe(formatScoreFormula(expected.distanceMeters, expected.score));
   });
 
   it("图片或答案缺失时在弹窗内说明原因（按钮本身已被禁用）", () => {
@@ -199,7 +288,7 @@ describe("QuestionTestDialog 本地评分", () => {
       "5,650,000",
     );
 
-    // 提交后才展示答案信息。
+    // 答案名称与坐标始终可见；简介在提交后才补充展示。
     expect(screen.getByText("西湖断桥")).toBeTruthy();
     expect(screen.getByText("白堤")).toBeTruthy();
     expect(screen.getByText("30.27410, 120.15510")).toBeTruthy();
@@ -256,7 +345,7 @@ describe("QuestionTestDialog 本地评分", () => {
     expect(screen.getByText(formatScore(expected.score))).toBeTruthy();
   });
 
-  it("“重新测试”清空结果与选点，并重建地图回到初始中国视野", () => {
+  it("“重新测试”清空结果与选点，但保留正确答案并重建地图", () => {
     renderDialog();
     expect(lastMapMount()).toEqual(INITIAL_VIEW);
     const mountsBefore = mapMounts.length;
@@ -268,14 +357,19 @@ describe("QuestionTestDialog 本地评分", () => {
     fireEvent.click(screen.getByRole("button", { name: /重新测试/ }));
 
     expect(screen.queryByTestId("question-test-result")).toBeNull();
-    expect(screen.queryByText("西湖断桥")).toBeNull();
-    expect(screen.queryByTitle("正确答案")).toBeNull();
+    expect(screen.queryByTitle("测试选点")).toBeNull();
     expect(screen.getByText("尚未选择测试位置")).toBeTruthy();
     expect(submitButton().disabled).toBe(true);
+    // 正确答案与名称不随重试消失。
+    expect(screen.getByText("西湖断桥")).toBeTruthy();
+    expect(screen.getByTitle("正确答案")).toBeTruthy();
 
-    // 地图被卸载重建（新挂载）并回到初始中国视野，不停留在答案附近。
+    // 地图被卸载重建（新挂载），并再次聚焦正确答案。
     expect(mapMounts.length).toBeGreaterThan(mountsBefore);
     expect(lastMapMount()).toEqual(INITIAL_VIEW);
+    expect(mockMap.flyTo).toHaveBeenCalledWith(
+      expect.objectContaining({ center: [ANSWER.lon, ANSWER.lat] }),
+    );
     // 重建后的地图重新接入选点。
     clickMap(GUESS.lon, GUESS.lat);
     expect(submitButton().disabled).toBe(false);
@@ -292,7 +386,10 @@ describe("QuestionTestDialog 本地评分", () => {
     rerender(<QuestionTestDialog {...props} open />);
 
     expect(screen.queryByTestId("question-test-result")).toBeNull();
-    expect(screen.queryByText("西湖断桥")).toBeNull();
+    expect(screen.queryByTitle("测试选点")).toBeNull();
+    // 正确答案始终保留，只清空试答与结果。
+    expect(screen.getByText("西湖断桥")).toBeTruthy();
+    expect(screen.getByTitle("正确答案")).toBeTruthy();
     expect(submitButton().disabled).toBe(true);
     expect(mapMounts.length).toBeGreaterThan(mountsBefore);
     expect(lastMapMount()).toEqual(INITIAL_VIEW);
@@ -316,8 +413,10 @@ describe("QuestionTestDialog 本地评分", () => {
     );
 
     expect(screen.queryByTestId("question-test-result")).toBeNull();
+    // 旧题答案不再出现，新题答案立即展示。
     expect(screen.queryByText("西湖断桥")).toBeNull();
-    expect(screen.queryByText("布达拉宫")).toBeNull();
+    expect(screen.getByText("布达拉宫")).toBeTruthy();
+    expect(screen.queryByTitle("测试选点")).toBeNull();
     expect(
       (screen.getByAltText("题目图片") as HTMLImageElement).src,
     ).toContain("q2");
