@@ -7,19 +7,22 @@ import {
   type ReactNode,
 } from "react";
 import type { MapMouseEvent } from "maplibre-gl";
-import { AlertTriangle, Check } from "lucide-react";
+import { AlertTriangle, Check, Maximize2, Minimize2 } from "lucide-react";
 
 import { CitySearchControl } from "@/components/map/city-search-control";
 import {
   CitySearchFlyTo,
   type CitySearchFlyTarget,
 } from "@/components/map/city-search-fly-to";
+import { useMapFullscreen } from "@/components/map/use-map-fullscreen";
+import { Button } from "@/components/ui/button";
 import {
   Map,
   MapControls,
   MapMarker,
   MarkerContent,
   useMap,
+  type MapRef,
 } from "@/components/ui/map";
 import { localMapStyles } from "@/lib/map-styles";
 import {
@@ -49,6 +52,12 @@ type LocationPickerProps = {
   className?: string;
   initialZoom?: number;
   hint?: string;
+  fullscreenAnswerAction?: {
+    onSubmit: () => void;
+    disabled: boolean;
+    label: string;
+    error: string | null;
+  };
   /** 仅开启且处于允许作答状态时由父组件传入 true。 */
   citySearchEnabled?: boolean;
   /** 精确搜索（联网）是否可用；开启时必定同时启用城市搜索。 */
@@ -190,11 +199,16 @@ export function LocationPicker({
   className,
   initialZoom = 4,
   hint,
+  fullscreenAnswerAction,
   citySearchEnabled = false,
   citySearchPreciseEnabled = false,
   citySearchResetKey,
   citySearchPlaces = defaultCitySearchPlaces,
 }: LocationPickerProps) {
+  const mapRef = useRef<MapRef | null>(null);
+  // 页面内全屏：同一 MapLibre 实例，进出全屏不丢失选点与视野。
+  const fullscreen = useMapFullscreen(() => mapRef.current?.resize());
+  const isFullscreen = fullscreen.active;
   const [citySearchTarget, setCitySearchTarget] =
     useState<CitySearchFlyTarget | null>(null);
 
@@ -213,13 +227,17 @@ export function LocationPicker({
 
   return (
     <div
+      ref={fullscreen.rootRef}
+      data-fullscreen={isFullscreen ? "true" : undefined}
       className={cn(
         "relative overflow-hidden rounded-lg border bg-muted",
+        isFullscreen && "map-fullscreen",
         className,
       )}
     >
       <MapErrorBoundary>
         <Map
+          ref={mapRef}
           center={value ? [value.lon, value.lat] : CHINA_CENTER}
           zoom={initialZoom}
           minZoom={2}
@@ -272,7 +290,6 @@ export function LocationPicker({
             showZoom
             showCompass
             showLocate
-            showFullscreen
             onLocate={({ longitude, latitude }) =>
               onChange?.({
                 lon: Number(longitude.toFixed(6)),
@@ -284,11 +301,42 @@ export function LocationPicker({
       </MapErrorBoundary>
 
       {/*
-        城市搜索叠层是独立的绝对定位兄弟层：不嵌进任何工具栏，因此在普通
-        地图与页面内全屏下都随容器显示，也不依赖其他叠层的实现。
+        全屏按钮放在地图容器内、``Map`` 之外：地图尚未加载也可用，点击只切换
+        全屏，不透传到画布选点。不使用 mapcn 的原生 Fullscreen API 按钮
+        （移动端对普通元素的原生全屏支持不一致，缺探测与拒绝处理）。
+      */}
+      {/*
+        叠层用绝对定位，所以不能用父容器的 padding 遮安全区（绝对定位的包含块
+        是 padding box，padding 不会平移子元素），必须自己叠加 env(safe-area-*)。
+      */}
+      {!(isFullscreen && fullscreenAnswerAction) && <div className="absolute top-[calc(env(safe-area-inset-top)_+_0.5rem)] right-[calc(env(safe-area-inset-right)_+_0.5rem)] z-10 flex flex-col gap-1.5">
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            fullscreen.toggle();
+          }}
+          onPointerDown={(event) => event.stopPropagation()}
+          aria-label={isFullscreen ? "退出地图全屏" : "地图全屏"}
+          aria-pressed={isFullscreen}
+          title={isFullscreen ? "退出地图全屏（Esc）" : "地图全屏"}
+          data-testid="map-fullscreen-toggle"
+          className="border-border bg-background text-foreground hover:bg-accent focus-visible:ring-ring flex size-8 items-center justify-center rounded-md border shadow-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          {isFullscreen ? (
+            <Minimize2 className="size-4" />
+          ) : (
+            <Maximize2 className="size-4" />
+          )}
+        </button>
+      </div>}
+
+      {/*
+        城市搜索叠层是独立的绝对定位兄弟层，放在全屏按钮左侧（不与之重叠），
+        因此在普通地图与页面内全屏下都随容器显示，且不依赖全屏按钮的实现。
       */}
       {citySearchEnabled && !disabled && (
-        <div className="absolute top-2.5 right-2.5 z-10">
+        <div className="absolute top-[calc(env(safe-area-inset-top)_+_0.5rem)] right-[calc(env(safe-area-inset-right)_+_3rem)] z-10">
           <CitySearchControl
             places={citySearchPlaces}
             preciseEnabled={citySearchPreciseEnabled}
@@ -307,14 +355,42 @@ export function LocationPicker({
       )}
 
       {hint && (
-        <div className="pointer-events-none absolute top-2.5 left-2.5 max-w-[calc(100%-1.25rem)] rounded-md border border-border/70 bg-background/90 px-2.5 py-1.5 text-[11px] leading-relaxed shadow-sm backdrop-blur">
+        <div className="pointer-events-none absolute top-[calc(env(safe-area-inset-top)_+_0.625rem)] left-[calc(env(safe-area-inset-left)_+_0.625rem)] max-w-[calc(100%-5.5rem)] rounded-md border border-border/70 bg-background/90 px-2.5 py-1.5 text-[11px] leading-relaxed shadow-sm backdrop-blur">
           {hint}
         </div>
       )}
 
       {value && (
-        <div className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-md border border-border/70 bg-background/90 px-2.5 py-1.5 font-mono text-[11px] shadow-sm backdrop-blur">
+        <div className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom)_+_0.625rem)] left-[calc(env(safe-area-inset-left)_+_0.625rem)] rounded-md border border-border/70 bg-background/90 px-2.5 py-1.5 font-mono text-[11px] shadow-sm backdrop-blur">
           {formatCoordinates(value.lon, value.lat)}
+        </div>
+      )}
+
+      {isFullscreen && fullscreenAnswerAction && (
+        <div
+          className="absolute right-[calc(env(safe-area-inset-right)_+_3.5rem)] bottom-[calc(env(safe-area-inset-bottom)_+_3.5rem)] left-[calc(env(safe-area-inset-left)_+_0.625rem)] z-10 mx-auto max-w-md rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur-md"
+          onClick={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          {fullscreenAnswerAction.error && (
+            <p role="alert" className="mb-2 text-xs text-destructive">
+              {fullscreenAnswerAction.error}
+            </p>
+          )}
+          <div className="flex items-center gap-3">
+            <Button variant="outline" size="sm" onClick={fullscreen.exit}>
+              <Minimize2 className="size-3.5" />
+              退出全屏
+            </Button>
+            <Button
+              size="lg"
+              className="min-w-0 flex-1"
+              onClick={fullscreenAnswerAction.onSubmit}
+              disabled={fullscreenAnswerAction.disabled}
+            >
+              {fullscreenAnswerAction.label}
+            </Button>
+          </div>
         </div>
       )}
     </div>

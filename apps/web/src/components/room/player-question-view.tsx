@@ -231,6 +231,12 @@ export function PlayerQuestionView({
               value={selected}
               onChange={canPick ? setSelected : undefined}
               disabled={!canPick}
+              fullscreenAnswerAction={{
+                onSubmit: () => void submit(),
+                disabled: !canSubmit,
+                label: buttonLabel,
+                error,
+              }}
               citySearchEnabled={shouldEnableCitySearch(
                 view.session.enableCitySearch,
                 canPick,

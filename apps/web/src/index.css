@@ -321,6 +321,34 @@
   padding-bottom: calc(env(safe-area-inset-bottom) + 0.75rem);
 }
 
+/*
+ * 页面内全屏地图（iOS Safari 不支持对普通 div 使用原生 Fullscreen API）。
+ * 保持同一个 MapLibre 实例，只改容器定位；安全区域用 padding 让控件与画布
+ * 都不被刘海 / Home 指示条遮住。z-index 需高于玩家页固定底栏（z-30），
+ * 低于 toast（z-100）。
+ */
+.map-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-width: 0;
+  border-radius: 0;
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  background-color: var(--background);
+}
+
+body.map-fullscreen-active {
+  overscroll-behavior: none;
+}
+
 /* Keep map controls usable on phones. */
 .maplibregl-ctrl-group button {
   width: 34px;
