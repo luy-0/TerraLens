@@ -21,7 +21,7 @@ describe("LandingPage", () => {
     cleanup();
   });
 
-  it("不再渲染四个 FeatureChip，并保留主要说明", () => {
+  it("不再渲染四个 FeatureChip，并保留改版后的主说明", () => {
     render(
       <MemoryRouter>
         <ToastProvider>
@@ -33,9 +33,11 @@ describe("LandingPage", () => {
     for (const text of REMOVED_CHIPS) {
       expect(screen.queryByText(text)).toBeNull();
     }
+    expect(screen.getByText(/猜测这张照片摄于/)).toBeTruthy();
     expect(
-      screen.getByText(/每题按距离评分，房主手动推进/),
+      screen.getByText(/猜测照片的拍摄位置。根据猜测位置与正确答案之间的距离进行评分/),
     ).toBeTruthy();
+    expect(screen.getByText(/无需注册，打开浏览器即可加入游戏/)).toBeTruthy();
     expect(screen.getByText("恢复主持人")).toBeTruthy();
     expect(screen.getByText("创建房间")).toBeTruthy();
   });

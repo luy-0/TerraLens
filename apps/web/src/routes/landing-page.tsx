@@ -116,13 +116,14 @@ export function LandingPage() {
               TerraLens · 山河图寻
             </p>
             <h1 className="font-serif mt-4 max-w-2xl text-4xl leading-[1.18] font-semibold tracking-tight sm:text-5xl lg:text-6xl">
-              看一张山河照片，
+              猜测这张照片摄于
               <br />
-              找到它落在哪里。
+              天南海北之何处？
             </h1>
             <p className="text-muted-foreground mt-5 max-w-xl text-sm leading-7 sm:text-base">
-              在同一个房间里，大屏展示景区照片，玩家用手机在地图上选点。
-              每题按距离评分，房主手动推进。无需注册，打开浏览器即可加入。
+              大屏展示图片，玩家在地图上选点，猜测照片的拍摄位置。根据猜测位置与正确答案之间的距离进行评分，每题满分100分。
+              <br />
+              无需注册，打开浏览器即可加入游戏。
             </p>
           </div>
 
@@ -316,8 +317,8 @@ export function LandingPage() {
 
         <section className="mt-12 grid gap-6 border-t pt-8 sm:grid-cols-2 lg:grid-cols-3">
           <InfoBlock
-            title="一张图，一次判断"
-            text="每题只展示一张景区图片。玩家在真实地图上选点，结束前可以反复修改，以最后一次提交为准。"
+            title="每题一图"
+            text="每题展示一张照片，玩家在地图上选点，有可搜索地点名的选项。结束前可以反复修改，以最后一次提交为准。"
           />
           <InfoBlock
             title="每题单独计时"
