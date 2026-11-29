@@ -6,6 +6,7 @@ import {
   EyeOff,
   Loader2,
   MapPin,
+  Maximize2,
   PencilLine,
   Send,
   Timer,
@@ -14,6 +15,7 @@ import {
 
 import { InlineNotice } from "@/components/app/form-error";
 import { AnswerCountdown } from "@/components/room/countdown";
+import { ImageLightbox } from "@/components/room/image-lightbox";
 import { ImagePanel } from "@/components/room/image-panel";
 import { PrepPanel } from "@/components/room/prep-panel";
 import { LocationPicker } from "@/components/map/location-picker";
@@ -59,6 +61,8 @@ export function PlayerQuestionView({
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 揭题后才允许打开图片浮层；切题 / 回到准备期立即关闭，避免看到上一题图片。
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const { expired, seconds } = useCountdown(
     question?.deadlineAt ?? null,
@@ -74,10 +78,16 @@ export function PlayerQuestionView({
   useEffect(() => {
     setSelected(view.myAnswer?.coordinates ?? null);
     setError(null);
+    setPreviewOpen(false);
     // Reset only when the question changes, so an incoming sync does not
     // overwrite an unsaved point while the player is adjusting it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question?.id]);
+
+  // 准备期（含下一题的准备倒计时）不允许停留在图片浮层上。
+  useEffect(() => {
+    if (preparing) setPreviewOpen(false);
+  }, [preparing]);
 
   if (!question) {
     return (
@@ -159,11 +169,26 @@ export function PlayerQuestionView({
               className="h-[34vh] min-h-52 lg:h-[54vh]"
             />
           ) : (
-            <ImagePanel
-              src={question.imageUrl}
-              alt={`第 ${question.index} 题图片`}
-              className="h-[34vh] min-h-52 lg:h-[54vh]"
-            />
+            <div className="relative">
+              <ImagePanel
+                src={question.imageUrl}
+                alt={`第 ${question.index} 题图片`}
+                className="h-[34vh] min-h-52 lg:h-[54vh]"
+              />
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+                aria-label={`放大查看第 ${question.index} 题图片`}
+                aria-haspopup="dialog"
+                data-testid="player-image-trigger"
+                className="absolute inset-0 flex cursor-zoom-in items-start justify-end rounded-lg p-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+              >
+                <span className="bg-background/85 text-foreground pointer-events-none flex items-center gap-1 rounded-md border px-1.5 py-1 text-[11px] shadow-sm backdrop-blur">
+                  <Maximize2 className="size-3.5" />
+                  查看大图
+                </span>
+              </button>
+            </div>
           )}
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -345,6 +370,13 @@ export function PlayerQuestionView({
         </div>
       </div>
 
+      <ImageLightbox
+        open={previewOpen && !preparing}
+        onOpenChange={setPreviewOpen}
+        src={question.imageUrl}
+        alt={`第 ${question.index} 题图片`}
+        title={`第 ${question.index} / ${question.total} 题图片`}
+      />
     </div>
   );
 }
