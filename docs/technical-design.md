@@ -124,6 +124,13 @@ score = round(100 × e ^ (-10 × d_m / 5_650_000))
 - 图片按房间与赛次进度授权：管理端可读本房间上传 / 引用的资源；玩家在已加入赛次中读取 finished 全部、answering / question_result 当前及已结算题，未来题拒绝；等待阶段 / 未加入 / 无关房间 404。
 - 复制房间共享同一 `image_assets`，不复制文件；对应房间房主均可按题目引用读取。
 - 地图沿用 `pre-test-mapcn/` 与 `infrastructure/maptiler/` 验证的 OpenMapTiles 3.11 样式；GPS、选点、答案、距离统一 WGS84。
+- 明暗两套样式均含市级（地级市）边界图层 `china-city-boundaries`：取 MapTiler `boundary` 图层的 `admin_level = 5`（OSM 中国地级行政区），`minzoom` 9 起显示，线宽 z9 `1` / z12 `1.3` / z14 `1.55`、透明度 0.80（暗色 0.82），始终弱于省界（1.8px / 0.85）并位于省界图层下方；瓦片 z6–z8 不含该级数据，详见 [ADR](./adr/2026-11-16-city-boundary-layer.md)。
+- 城市名称分两层，均在市界 / 省界之上、省名之下：
+  - `city-labels-major`（主要城市优先）：`class = city` + `has rank` + `rank <= 8` + 名称后缀排除 区/县/旗/镇/乡/村（保留「地区」），`minzoom` 6、无 `maxzoom`、`text-allow-overlap: false`、`symbol-sort-key = coalesce(rank, 20)`、字号 10→15。
+  - `city-labels-secondary`（其他城市兜底）：filter 为 **major 在 `class = city` 内的精确补集**（`["all", ["==", ["get","class"], "city"], ["!", <major filter>]]`），覆盖 `rank > 8`、`rank` 缺失与被后缀规则筛掉的 city，`minzoom` 8、无 `maxzoom`、`text-allow-overlap: false`、`symbol-sort-key = coalesce(rank, 20)`、字号 9→12（更小）、halo 1.3。
+  - 互斥与优先级：两层 filter 互为补集，同一城市不会出现两个标签；数组中 `city-labels-secondary` 在 `city-labels-major` **之前**，MapLibre 符号避让由上到下处理，故 major 先占位、secondary 让位。
+  - 限制：`place.rank` 是重要性而非行政级别，后缀规则只是近似，因此文档只称「主要城市 / 其他城市」；不使用 `rank` 作硬性级别阈值而丢弃 `rank > 8` 的真实地级市（如黄冈、鄂州），也不声称数据能精确区分地级市。
+- 前端样式由 `apps/web/src/lib/map-styles.ts` **静态 import** `apps/web/public/maps/*.json` 后注入 `openmaptiles` 源，运行时不再请求 `/maps/*.json`。因此改样式必须 `pnpm build:web` 重建 bundle 并重新发布 `web/` 与 `maps/` 两个目录；只更新 `/maps` 或只核对 `/maps` 不能证明线上生效。全部地图入口（题目编辑、玩家作答、结果 / 历史）共用 `LocationPicker`，无第二套样式引用。
 - 生产 Node 提供同源 `/map-tiles/:z/:x/:y` → `${MAPTILER_ORIGIN}/api/tiles/china-2020/...`，严格只代理 XYZ 瓦片；不代理 `tiles.json`、许可证或 `/admin`。`/maps/` 提供样式与 GeoJSON。
 
 ## 部署与配置
