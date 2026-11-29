@@ -438,6 +438,109 @@
 - 地图：`ec674e2` 固定提交中的 maps 已导出到 `release/maps`，且 `release/web/maps` 与之完全相同（`diff -rq` 无差异）；两份样式文件内容等于 HEAD 提交版本（sha256 前缀 dark `e42239d6`、light `1698e741`）。工作区当前未提交的市界相关地图改动**未发布**。
 - 未运行：本轮未运行 `pnpm test:e2e` / Playwright 浏览器流程，未对生产功能做任何写入型测试；MapTiler 未启动、未重启、未变动；未 push。因此 16.3 的浏览器交互未覆盖结论不变，本节只证明部署与只读可达性。
 
+## 17. 2026-11-16 玩家图片预览浮层与地图页面内全屏
+
+- 口径：本节为独立追加记录，不回写第 1–16 节历史结论（含部署记录）。日志目录 `<LOCAL_TEMP_PATH>`，每条命令独立原始日志与真实 exit。
+- 状态：**部分通过**。前端单测、`typecheck`、`build` 实际通过；**未运行**浏览器 E2E（按冻结指令未改未跑 `tests/e2e`），**未做**真实手机 / 浏览器视觉与手势验收，未部署、未操作 MapTiler、未提交。
+- ADR：`docs/adr/2026-11-16-image-preview-and-map-fullscreen.md`。
+
+### 17.1 实现范围（已落盘）
+
+- 新增 `apps/web/src/components/room/image-lightbox.tsx`：复用既有 Radix Dialog 的视口级图片浮层，支持放大 / 缩小 / 重置 / 关闭按钮（中文 `aria-label`）、键盘 `+` / `-` / `0` / 方向键、Escape 关闭、单指拖动平移、双指 Pointer Events 捏合缩放；按 `object-contain` 实际渲染尺寸 clamp 平移；`open` / `src` 变化重置缩放，关闭时卸载内容。不新增依赖、不新增图片请求。
+- 修改 `apps/web/src/components/room/player-question-view.tsx`：仅在 `!preparing` 分支渲染“查看大图”触发按钮；浮层 `open = previewOpen && !preparing`；`question.id` 变化与进入准备期都关闭浮层。计时、提交、选点逻辑未改。
+- 新增 `apps/web/src/components/map/use-map-fullscreen.ts`：页面内全屏（**不调用** 原生 Fullscreen API），进入时加 `.map-fullscreen`、锁页面滚动（`html`/`body` overflow + iOS `position: fixed; top: -scrollY`）、临时解除祖先 `transform` / `filter` / `perspective` / `contain` / `overflow`，`window` 捕获阶段处理 Escape（只退出全屏，不关闭外层弹窗），进入（立即 + 0/120/320ms）与退出后通知 `map.resize()`，`resize` / `orientationchange` / `visualViewport.resize` 50ms 合并触发；退出时逐条还原样式与滚动位置。
+- 修改 `apps/web/src/components/map/location-picker.tsx`：根容器挂 `rootRef` 与全屏类；`<Map ref>` 用于 `resize()`；移除 mapcn 原生 `showFullscreen` 用法，改为地图容器内、`Map` 之外的自有全屏按钮（`aria-pressed` + 状态化中文标签，`click` / `pointerdown` 均 `stopPropagation`），不覆盖 `components/ui/map.tsx`。
+- 修改 `apps/web/src/index.css`：新增 `.map-fullscreen`（`fixed inset-0`、`100vw × 100dvh`、`z-index: 90`、`env(safe-area-inset-*)` 内边距、无圆角边框）与 `body.map-fullscreen-active`。
+- 文档：新增 ADR；`docs/product-requirements.md` 玩家视角补充预览 / 全屏行为；`docs/technical-design.md` 文末追加实现说明；`AGENTS.md` 更新 `pnpm test:web` 覆盖说明。未改 `docs/api.md`、`packages/contracts`、`apps/server`。
+
+### 17.2 逐命令真实结果
+
+| 命令 | 日志 | 真实 exit | 结果 |
+| --- | --- | --- | --- |
+| `pnpm test:web` | `test-web-final.log` | 0 | **12 files / 65 tests passed**（新增 2 files / 11 tests） |
+| `pnpm typecheck` | `typecheck-final.log` | 0 | contracts + web + server 全通过 |
+| `pnpm build` | `build-final.log` | 0 | contracts → web → server |
+| `git diff --check` | 终端 | 0 | 无空白错误 |
+| 定向变异（2 处） | `mutation.log` / `mutation.exit` | 1（预期失败） | 见 17.3 |
+| 恢复后定向单测 | 终端 | 0 | 2 files / 11 tests passed |
+
+### 17.3 新增测试断言（真实结果，不是计划）
+
+- `apps/web/src/components/room/image-lightbox.test.tsx`（jsdom，6 项，全部真实断言 DOM）：
+  1. 打开后图片 `src` / `alt`、标题与 100% 缩放、`transform` 归零，1 倍时“缩小”“重置”按钮 `disabled`；
+  2. 放大到 160% → 256%，缩小回 160%，重置回 100% 且“重置”重新 `disabled`；
+  3. 键盘 `+`（160%）、`-`（100%）、`=` + `ArrowRight` 平移 `-48px`、`0` 归零，`Escape` 关闭并卸载浮层；
+  4. “关闭图片预览”按钮关闭后浮层与图片节点都不在 DOM 中；
+  5. 换图（`src` 变化）后显示新图片且缩放重置回 100%（不残留上一题放大）；
+  6. 双指捏合（Pointer Events）到 200%、单指拖动平移叠加到 `200px, 50px`、越界被 clamp 到 `400px, 300px`（按 800×600 舞台与 2 倍计算的上限）、重置回中。
+- `apps/web/src/components/map/use-map-fullscreen.test.tsx`（jsdom，5 项）：
+  1. 进入全屏后容器带 `map-fullscreen` 类、`body` 固定定位与 `overflow: hidden`、`html` `overflow: hidden`、`body.map-fullscreen-active`、祖先 `transform` → `none` 与 `overflow` → `visible`、`onResize` 被调用；
+  2. `Escape` 退出后所有内联样式、类与祖先样式还原，且退出后再次通知 `onResize`；
+  3. `Escape` 在捕获阶段被吞掉：`document` 上的外层监听未收到（等价于不会关闭外层 Radix 弹窗）；
+  4. `window` `resize` 事件后 80ms 内再次通知 `onResize`；
+  5. 进入 / 退出后地图容器与画布是同一 DOM 节点（证明不卸载地图，选点与缩放得以保留）。
+- 变异验证（证明测试有真实覆盖，不是空跑）：
+  - 去掉图片浮层 `useEffect` 依赖中的 `src` → `换图后重置缩放` 失败（`mutation.log` exit 1）。
+  - 让 `normalizeAncestors` 直接返回空数组 → `进入全屏：…解除祖先裁切…` 失败。
+  - 恢复源码后两文件 11 项全部通过。
+
+### 17.4 明确的未覆盖 / 现场复核项
+
+- **未运行** `pnpm test:e2e` / 任何 Playwright 浏览器流程；按指令未修改、未执行 `tests/e2e`。因此真实浏览器中的图片浮层点击、双指手势、地图全屏视觉均未回归。
+- **未做实体手机验证**：iOS Safari / Android Chrome 上的双指缩放、刘海与 Home 指示条安全区域、地址栏收放导致的 `100dvh` 变化、页面内全屏是否被系统手势打断，都属现场复核项。
+- 未在真实浏览器确认：编辑弹窗内地图全屏的层级与退出后弹窗布局还原；玩家页固定底栏在全屏下被覆盖；`map.resize()` 后瓦片是否立即重绘。
+- 未部署、未重启 3000 端口服务、未启动或重启 MapTiler、未提交 / push。上文第 1–16 节结论（含历史部署与 E2E 状态）保持原样。
+
+## 18. 2026-11-16 PM 复核修复与正式站点部署（图片浮层 / 地图全屏）
+
+- 口径：独立追加，不回写第 1–17 节历史结论。第 17 节「未部署、只处理 `transform`」的表述以本节为准：三项细节已修复并已部署到本机正式站点。
+- 状态：**部分通过**。定向单测、`pnpm test:web`、`typecheck`、`build`、`git diff --check` 与部署后只读 HTTP 检查实际通过；**未运行**浏览器 E2E（`tests/e2e` 冻结未改未跑）、**未做**实体手机与视觉验收、**未做**业务写入验收。
+- 部署记录：`docs/deployment-2026-11-16-image-preview-fullscreen.md`；日志目录 `<LOCAL_TEMP_PATH>`。
+
+### 18.1 修复内容（真实落盘）
+
+- `apps/web/src/components/map/use-map-fullscreen.ts`：祖先归一化改为声明式中性值表 `ANCESTOR_NEUTRAL_PROPERTIES`，覆盖 `transform` + 独立 `translate` / `rotate` / `scale`（Tailwind 4 的 `-translate-x-1/2` 走独立属性）+ `filter` / `perspective` / `contain` / `will-change` / `overflow`，退出逐条还原；删除旧的未使用属性清单注释。
+- `apps/web/src/components/room/image-lightbox.tsx`：`p-0` → `p-0 sm:p-0`（tailwind-merge 移除基础 `p-5` / `sm:p-6`）；工具栏与舞台各自叠加 `env(safe-area-inset-*)`，工具栏 `flex-wrap` + 标题 `basis-40`，≤320px 折两行。
+- `apps/web/src/components/map/location-picker.tsx`：全屏按钮、提示、坐标三处绝对定位叠层改为 `calc(env(safe-area-inset-*) + …)` 真实偏移，不再依赖父容器 padding。
+- 文档：ADR `2026-11-16-image-preview-and-map-fullscreen.md` 修正绝对化描述（移动端原生全屏支持各异、原实现缺探测与拒绝处理、页面内全屏需处理祖先包含块；“不新增任何请求”→“复用已授权 URL、不新增接口”）；`docs/technical-design.md` 同步。
+
+### 18.2 逐命令真实结果
+
+| 命令 | 日志 / exit | 真实 exit | 结果 |
+| --- | --- | --- | --- |
+| 定向 `vitest run src/components/map/use-map-fullscreen.test.tsx` | 终端 | 0 | 5 项通过 |
+| 定向 `vitest run src/components/room/image-lightbox.test.tsx` | 终端 | 0 | 7 项通过 |
+| `pnpm test:web` | `test-web.log` / `test-web.exit` | 0 | **12 files / 66 tests passed** |
+| `pnpm typecheck` | `typecheck.log` / `typecheck.exit` | 0 | contracts + web + server |
+| `pnpm build` | `build.log` / `build.exit` | 0 | contracts → web → server |
+| `git diff --check` | `diff-check.log` / `diff-check.exit` | 0 | 无空白错误 |
+| 变异：删 `["translate","none"]` | `mutation-translate.log` / `mutation-translate.exit` | 1（预期失败） | 全屏测试 1 项失败；恢复后通过 |
+
+新增断言（真实结果）：
+
+- 全屏：带 `transform` + `translate` + `rotate` + `scale` + `overflow: hidden` 的 Tailwind 4 式弹窗祖先，进入后四项均为 `none`、`overflow` 为 `visible`；Escape 退出后还原为 `translate(-50%, -50%)` / `-50% -50%` / `1deg` / `1.02` / `hidden`。
+- 浮层：`DialogContent` 含 `p-0` 与 `sm:p-0` 且不含 `p-5` / `sm:p-6`；`h-[100dvh]` / `w-screen`；工具栏 `flex-wrap` + `env(safe-area-inset-top/left/right)`；舞台含 `env(safe-area-inset-bottom/left/right)`。
+
+### 18.3 部署与线上证据
+
+- 部署前 PID 80907 / release `20261116-204459`；`kill -INT` 正常退出、端口释放后按原 node 绝对路径与配置启动，新 PID **83210**，父进程 1，release `data/releases/20261116-205041`。
+- 线上新产物：`/assets/index-h_PndJtz.js` 792,710 B sha256 `4ae1125e…b3dd3758`、`/assets/index-CL1f8mwq.css` 134,750 B sha256 `4a901d94…bbdd02b35`，与 `apps/web/dist` 及 release 字节一致。
+- 线上 JS 命中新实现 marker：中性值表（含 `translate`）、`env(safe-area-inset-top)_+_0.5rem`、`env(safe-area-inset-bottom)_+_0.625rem`、`sm:p-0`、`图片缩放与平移区域`、`退出地图全屏`、`查看大图`、`map-fullscreen-active`；CSS 命中 `.map-fullscreen`、`env(safe-area-inset-bottom)`、`sm\:p-0`。
+- 健康与静态只读检查：`/api/health` 回环 / LAN `<LAN_IP>` / Tailscale `<TAILSCALE_IP>` 均 200；`/` 三地址 200 且引用新 bundle；`/maps/*` 三文件 200 且 sha256 与 release 一致；`/map-tiles` 4/8/12 级真实瓦片 200 `application/x-protobuf`；`/admin` 404。
+- 空瓦片语义：`/map-tiles/12/3423/1580` 502 `map_tiles_unavailable`，与 MapTiler 上游对该坐标返回 204（数据范围外）一致，属既有代理行为，非本轮回归。
+- 重启后无 error / warn 级日志；状态码分布 200×97、201×1（现场玩家）、403×6（无该房间管理会话的正常拒绝）、404×2（自查 `/admin`）、502×5（上述空瓦片）。
+
+### 18.4 未覆盖与现场复核
+
+- 未跑浏览器 / Playwright 流程；未做实体手机上双指缩放、刘海与 Home 指示条安全区域、地址栏收放、页面内全屏观感核验。
+- 未做业务写入验收（未建房、未上传、未提交）；重启期间观察到的真实房间流量未被驱动。
+- 未跑 `pnpm test:server`（本轮无 server / contracts 改动）；未操作 MapTiler（仅只读对比）。
+- 第 17.4 节列出的真实浏览器 / 实体设备复核项继续有效。
+
+### 18.5 回滚
+
+`WEB_DIST_DIR` / `MAPS_DIR` 指回 `data/releases/20261116-204459/{web,maps}` 后精确重启当前 node（PID 83210）即回到本轮之前状态；DB 与 uploads 本轮未变更。
+
 ## 19. 2026-11-16 房间城市搜索开关（离线城市清单 / 玩家视野辅助）
 
 - 口径：独立追加，不回写第 1–18 节历史结论。第 17–18 节属并行的图片预览 / 地图全屏迭代记录（本文件在其后按迭代继续编号）。

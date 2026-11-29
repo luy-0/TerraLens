@@ -47,7 +47,7 @@ pnpm typecheck      # contracts + web + server
 
 - `pnpm test`：根后端验收，等价 `pnpm test:server`。
 - `pnpm test:server`：后端完整 Vitest suite，含独立状态 / 图片权限审计。
-- `pnpm test:web`：前端 Vitest 单测（jsdom 按文件声明）。覆盖 `serverClock` 估计、统一揭题判定、`ImagePanel` 缓存完成 / 快速换源 / 旧事件隔离；新增前端测试需真实断言，不以空跑算通过。
+- `pnpm test:web`：前端 Vitest 单测（jsdom 按文件声明）。覆盖 `serverClock` 估计、统一揭题判定、`ImagePanel` 缓存完成 / 快速换源 / 旧事件隔离、图片预览浮层（缩放 / 平移 / 换图重置 / Escape）、地图页面内全屏（滚动锁定 / 祖先裁切解除 / resize）、准备页题目测试弹窗（本地评分与服务端 `geo.ts` 对照 / 出题重置 / 搜索跟随开关 / 提交前不泄露答案）；新增前端测试需真实断言，不以空跑算通过。
 - 首次安装 Chromium：`pnpm test:e2e:install`（等价 `pnpm exec playwright install chromium`）。
 - `pnpm test:e2e`：生产构建 + Playwright 真实浏览器测试；使用临时 SQLite / uploads、主机局域网 IP、独立 PID 生命周期；要求 MapTiler 只读可用，不 mock / route.fulfill / localStorage。
 

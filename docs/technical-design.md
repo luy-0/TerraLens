@@ -180,6 +180,14 @@ MapTiler 容器由 `infrastructure/maptiler` 独立管理，本应用只读取�
 - 完全自托管 glyphs / 字体；当前样式仍引用远程 CARTO 字体。
 - 反代部署时的 SSE 缓冲 / 压缩配置需按实际环境验收。
 
+## 玩家端交互：图片预览与地图页面内全屏（2026-11-16）
+
+本节追加于文末，不改动上文既有内容；决策细节见 [ADR](./adr/2026-11-16-image-preview-and-map-fullscreen.md)。
+
+- **图片预览浮层**：`apps/web/src/components/room/image-lightbox.tsx` 复用既有 Radix Dialog（`components/ui/dialog.tsx`）渲染视口级浮层，不新增依赖、不复用之外的请求（只渲染已授权的 `question.imageUrl`）。入口只在玩家视图 `!preparing` 分支渲染，准备期不存在任何入口，浮层 `open` 同时受 `previewOpen && !preparing` 约束；`question.id` 变化或进入准备期都会关闭浮层，`src` / `open` 变化会重置缩放与平移。缩放 1–4 倍，支持按钮（放大 / 缩小 / 重置 / 关闭）、键盘（`+` / `-` / `0` / 方向键 / Escape）、单指拖动平移、双指 Pointer Events 捏合缩放；平移按 `object-contain` 实际渲染尺寸 clamp。内边距同时归零基础 Dialog 的 `p-5` 与 `sm:p-6`（`p-0 sm:p-0`），工具栏与舞台各自叠加 `env(safe-area-inset-*)`，小屏工具栏 `flex-wrap` 换行。浮层不写入任何业务状态，计时、提交与图片授权规则不变。
+- **地图页面内全屏**：`apps/web/src/components/map/use-map-fullscreen.ts` 把 `LocationPicker` 根容器切换为 `.map-fullscreen`（`index.css`：`position: fixed; inset: 0; 100vw × 100dvh; z-index: 90; env(safe-area-inset-*)` 内边距），不调用原生 Fullscreen API（移动端对普通元素的原生全屏支持各不相同，原实现既无特性探测也未处理拒绝，点了没反应）。`<Map>` 不卸载，MapLibre 实例与选点 / 缩放 / 平移状态保留；进入前沿祖先链临时解除会创建 `fixed` 包含块与裁切的属性——`transform`、独立 `translate` / `rotate` / `scale`（Tailwind 4 的 `-translate-x-1/2` 走 `translate` 属性）、`filter`、`perspective`、`contain`、`will-change`、非 `visible` 的 `overflow`——退出时逐条还原；`html` / `body` 加 `overflow: hidden`，iOS 额外用 `position: fixed; top: -scrollY` 锁滚动并在退出时恢复滚动位置；Escape 在 `window` 捕获阶段处理，只退出全屏、不会冒泡关闭外层弹窗；进入（立即 + 0/120/320ms）与退出都会通知 `map.resize()`，`window.resize` / `orientationchange` / `visualViewport.resize` 以 50ms 合并触发。容器内绝对定位叠层（全屏按钮、提示、坐标）自己叠加 `env(safe-area-inset-*)`，不依赖父容器 padding。
+- **控件与选点**：全屏按钮位于地图容器内、`Map` 之外（地图未加载也可用），`aria-pressed` 与中文 `aria-label` 随状态变化，`click` 与 `pointerdown` 都 `stopPropagation`；MapLibre 的点击选点监听挂在 canvas 容器上，因此控件点击不会落点。mapcn `MapControls` 的原生全屏按钮在 `LocationPicker` 中不再使用，`components/ui/map.tsx` 保持安装版本不被覆盖。
+
 ## 准备页题目测试（仅本地，2026-11-17）
 
 本节追加于文末，不改动上文既有内容；决策细节见 [ADR](./adr/2026-11-17-question-test-dialog.md)。不新增接口、不改契约、不写数据库。
